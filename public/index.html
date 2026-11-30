@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>X5 Plan</title>
 <meta name="description" content="برنامج الدراسة اليومي: لغات، برمجة، ديني، وقراءة">
-<meta name="theme-color" content="#080B1F">
+<meta name="theme-color" content="#010309">
 <link rel="manifest" href="manifest.webmanifest">
 <script>window.X5_DEFAULT_PLAN='basic'</script>
 <link rel="icon" type="image/png" href="icons/favicon.png">
@@ -20,24 +20,24 @@
 <style>
 /* Layout: one calm column. Home = today's checklist. Sections behind a top nav; long sections split by sub-tabs.
    One accent; category colour survives only as a small dot. Few borders, separation by space and hairlines. */
-/* Identity "Night": dark-first. Navy ground, coral for actions, mint for anything done. */
+/* Identity "Night · Ink": dark-first. Near-black ground with blue-grey surfaces in even steps, coral for actions, mint for anything done. */
 :root{
-  --bg:#080B1F; --surface:#1B2257; --sunk:#2C3577; --ink:#F4F5FF; --muted:#B7BCE6; --faint:#8F97D4; --line:#3A438A;
-  --accent:#FF6B4A; --soft:#4A2E4F; --on-accent:#0B0E24; --accent-ink:#FF9C84;
-  --done:#4FD1A5; --ok:#4FD1A5; --warn:#FFB15C;
-  --d-lang:#4FD1A5; --d-code:#8C96FF; --d-deen:#FFC857; --d-read:#FF8FAB; --d-todo:#FF6B4A;
+  --bg:#010309; --surface:#091018; --raised:#171D26; --sunk:#272E38; --ink:#F1F6FC; --muted:#B1BFD1; --faint:#889AB1; --line:#464E58;
+  --accent:#FF6542; --soft:#1E2530; --on-accent:#010309; --accent-ink:#FF9A80;
+  --done:#3EE0A6; --ok:#3EE0A6; --warn:#FFB15C;
+  --d-lang:#3EE0A6; --d-code:#8C9BFF; --d-deen:#FFC857; --d-read:#FF8FAB; --d-todo:#FF6542;
   --display:"Rubik","Segoe UI",Tahoma,system-ui,sans-serif;
   --body:"Rubik","Segoe UI",Tahoma,system-ui,sans-serif;
   --quran:"Amiri","Traditional Arabic","Rubik",serif;
   --r:14px; color-scheme:dark;
 }
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
-  --bg:#E6E9F5; --surface:#FFFFFF; --sunk:#DCE0F2; --ink:#0B0E24; --muted:#454B78; --faint:#5F6596; --line:#C5CAE4;
+  --bg:#E6E9F5; --surface:#FFFFFF; --raised:#F1F3FA; --sunk:#DCE0F2; --ink:#0B0E24; --muted:#454B78; --faint:#5F6596; --line:#C5CAE4;
   --accent:#E5482A; --soft:#FFDCD2; --on-accent:#FFFFFF; --accent-ink:#B33318;
   --done:#0E9C74; --ok:#0E9C74; --warn:#B4541A;
   --d-lang:#0E9C74; --d-code:#4B55C9; --d-deen:#C28A0E; --d-read:#C2477A; --d-todo:#E5482A; color-scheme:light}}
 :root[data-theme="light"]{
-  --bg:#E6E9F5; --surface:#FFFFFF; --sunk:#DCE0F2; --ink:#0B0E24; --muted:#454B78; --faint:#5F6596; --line:#C5CAE4;
+  --bg:#E6E9F5; --surface:#FFFFFF; --raised:#F1F3FA; --sunk:#DCE0F2; --ink:#0B0E24; --muted:#454B78; --faint:#5F6596; --line:#C5CAE4;
   --accent:#E5482A; --soft:#FFDCD2; --on-accent:#FFFFFF; --accent-ink:#B33318;
   --done:#0E9C74; --ok:#0E9C74; --warn:#B4541A;
   --d-lang:#0E9C74; --d-code:#4B55C9; --d-deen:#C28A0E; --d-read:#C2477A; --d-todo:#E5482A; color-scheme:light}
@@ -70,7 +70,7 @@ header{display:flex;align-items:center;gap:12px}
 .tabs::-webkit-scrollbar{display:none}
 .tab{border:0;background:none;color:var(--muted);padding:7px 13px;border-radius:999px;white-space:nowrap;display:flex;align-items:center;gap:7px;font-weight:500;font-size:.92rem}
 .tab:hover{color:var(--ink)}
-.tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.06),0 0 0 1px var(--line)}
+.tab[aria-selected="true"]{background:var(--raised);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.06),0 0 0 1px var(--line)}
 .tab .dot{width:6px;height:6px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
 .view{display:flex;flex-direction:column;gap:22px}
@@ -83,8 +83,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .sec{display:flex;flex-direction:column;gap:10px}
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .sec-head .note,.sub-note{color:var(--muted);font-size:.85rem}
-.card{background:var(--surface);border-radius:var(--r);padding:16px;box-shadow:0 0 0 1px var(--line),0 6px 18px rgb(0 0 0/.18)}
-.list{background:var(--surface);border-radius:var(--r);box-shadow:0 0 0 1px var(--line),0 6px 18px rgb(0 0 0/.18);overflow:hidden}
+.card{background:var(--surface);border-radius:var(--r);padding:16px;box-shadow:0 0 0 1px var(--line)}
+.list{background:var(--surface);border-radius:var(--r);box-shadow:0 0 0 1px var(--line);overflow:hidden}
 .list>*+*{border-top:1px solid var(--line)}
 .bar{height:5px;border-radius:99px;background:var(--sunk);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--done);border-radius:99px;transition:width .3s}
@@ -144,7 +144,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .row .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .row.done .ttl{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
 .row.done .acts{opacity:.5}
-.row.next{background:var(--soft);box-shadow:inset -4px 0 0 var(--accent)}
+.row.next{background:var(--raised);box-shadow:inset -4px 0 0 var(--accent)}
 .row .now{font-size:.68rem;color:var(--accent);font-weight:600;border:1px solid var(--accent);border-radius:999px;padding:0 7px}
 .pair{display:flex;gap:10px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
 .pair span{display:inline-flex;align-items:center;gap:4px}
@@ -321,9 +321,9 @@ form.add{display:grid;grid-template-columns:2fr 1.4fr 110px auto;gap:8px}
 <div class="wrap">
 <header>
   <svg class="logo" viewBox="0 0 120 120" role="img" aria-label="X5 Plan">
-    <circle cx="60" cy="60" r="58" fill="#FF6B4A"/>
-    <path d="M30 38 L56 82 M56 38 L30 82" stroke="#0F1330" stroke-width="12" stroke-linecap="round" fill="none"/>
-    <path d="M92 40 H72 L69 58 Q75 54 82 55 Q93 57 93 68 Q93 82 80 82 Q71 82 66 75" stroke="#0F1330" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <circle cx="60" cy="60" r="58" fill="#FF6542"/>
+    <path d="M30 38 L56 82 M56 38 L30 82" stroke="#010309" stroke-width="12" stroke-linecap="round" fill="none"/>
+    <path d="M92 40 H72 L69 58 Q75 54 82 55 Q93 57 93 68 Q93 82 80 82 Q71 82 66 75" stroke="#010309" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   </svg>
   <div class="brand"><h1 dir="ltr" style="text-align:right">X5 Plan</h1><span class="status" id="status">جاري التحميل…</span></div>
 </header>

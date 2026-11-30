@@ -20,7 +20,7 @@ head = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>X5 Plan</title>
 <meta name="description" content="برنامج الدراسة اليومي: لغات، برمجة، ديني، وقراءة">
-<meta name="theme-color" content="#080B1F">
+<meta name="theme-color" content="#010309">
 <link rel="manifest" href="manifest.webmanifest">
 <script>window.X5_DEFAULT_PLAN='basic'</script>
 <link rel="icon" type="image/png" href="icons/favicon.png">

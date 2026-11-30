@@ -1,11 +1,11 @@
-"""Draws the X5 Plan app icons (PNG) for the PWA manifest — identity "Night":
+"""Draws the X5 Plan app icons (PNG) for the PWA manifest — identity "Night · Ink":
 a coral disc with the navy X5 mark, on a navy ground for maskable/Apple icons."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "public" / "icons"
 OUT.mkdir(parents=True, exist_ok=True)
-NAVY, CORAL = (15, 19, 48), (255, 107, 74)
+NAVY, CORAL = (1, 3, 9), (255, 101, 66)
 
 
 def quad(p0, p1, p2, n=24):

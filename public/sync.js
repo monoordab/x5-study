@@ -133,7 +133,7 @@
   // ---------- UI ----------
   const css = `
   .x5acct{border:0;background:var(--surface);box-shadow:0 0 0 1px var(--line);color:var(--ink);border-radius:999px;padding:5px 12px 5px 6px;display:flex;align-items:center;gap:8px;font-size:.84rem;font-weight:500;white-space:nowrap}
-  .x5acct .av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:700;color:#0B0E24}
+  .x5acct .av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:700;color:#010309}
   .x5acct i{width:7px;height:7px;border-radius:50%;background:var(--faint);display:inline-block}
   .x5acct[data-s="synced"] i{background:var(--done)} .x5acct[data-s="saving"] i,.x5acct[data-s="pending"] i{background:var(--accent)}
   .x5acct[data-s="conflict"] i,.x5acct[data-s="error"] i,.x5acct[data-s="waiting"] i{background:var(--warn)}
