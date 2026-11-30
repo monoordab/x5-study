@@ -87,16 +87,17 @@ async function currentUser(req: Request, env: Env): Promise<User | null> {
   if (!token) return null;
   const tokenHash = await sha256(token);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.email, u.display_name, u.color, u.role, u.plan, u.disabled, s.expires_at
+    `SELECT u.id, u.email, u.display_name, u.color, u.role, u.plan, u.disabled, u.approved, s.expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`
-  ).bind(tokenHash).first<{ id: string; email: string; display_name: string; color: string; role: string; plan: string; disabled: number; expires_at: number }>();
+  ).bind(tokenHash).first<{ id: string; email: string; display_name: string; color: string; role: string; plan: string; disabled: number; approved: number; expires_at: number }>();
   if (!row || row.disabled) return null;
   if (row.expires_at < Date.now()) {
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
     return null;
   }
   return { id: row.id, email: row.email, name: row.display_name, color: row.color,
-    role: row.role === 'superadmin' ? 'superadmin' : 'user', plan: row.plan, tokenHash };
+    role: row.role === 'superadmin' ? 'superadmin' : 'user', plan: row.plan,
+    approved: !!row.approved || row.role === 'superadmin', tokenHash };
 }
 
 // ---------- sign-in throttling ----------
@@ -142,7 +143,7 @@ async function signup(req: Request, env: Env): Promise<Response> {
   await env.DB.prepare('INSERT INTO users (id, email, pass_hash, pass_salt, pass_iter, created_at, display_name, color) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, email, await hashPassword(password, salt, PBKDF2_ITER), b64(salt), PBKDF2_ITER, Date.now(), name, color).run();
   const token = await startSession(env, id);
-  return json({ id, email, name, color, role: 'user', plan: 'basic' }, 201, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
+  return json({ id, email, name, color, role: 'user', plan: 'basic', approved: false }, 201, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
 }
 
 async function login(req: Request, env: Env): Promise<Response> {
@@ -166,7 +167,7 @@ async function login(req: Request, env: Env): Promise<Response> {
   await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(`email:${email}`).run();
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(user.id, Date.now()).run();
   const token = await startSession(env, user.id);
-  return json({ email }, 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
+  return json({ id: user.id, email }, 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
 }
 
 async function logout(req: Request, env: Env): Promise<Response> {
@@ -221,7 +222,7 @@ async function putProgress(req: Request, env: Env, userId: string): Promise<Resp
 
 // ---------- profile, account deletion, owner tools ----------
 
-const profile = (u: User) => ({ id: u.id, email: u.email, name: u.name, color: u.color, role: u.role, plan: u.plan });
+const profile = (u: User) => ({ id: u.id, email: u.email, name: u.name, color: u.color, role: u.role, plan: u.plan, approved: u.approved });
 
 async function updateMe(req: Request, env: Env, me: User): Promise<Response> {
   // only name and colour can change here; role, plan and email are never taken from the request
@@ -249,7 +250,7 @@ async function deleteMe(req: Request, env: Env, me: User): Promise<Response> {
 
 async function adminUsers(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    'SELECT id, email, display_name AS name, role, plan, disabled, created_at FROM users ORDER BY created_at'
+    'SELECT id, email, display_name AS name, color, role, plan, disabled, approved, created_at FROM users ORDER BY approved, created_at DESC'
   ).all();
   return json({ users: results });
 }
@@ -267,7 +268,30 @@ async function adminDisable(req: Request, env: Env, me: User, uid: string): Prom
   return json({ ok: true });
 }
 
-const ADMIN_DISABLE = /^\/api\/admin\/users\/([0-9a-f-]{36})\/disable$/;
+async function adminApprove(env: Env, me: User, uid: string): Promise<Response> {
+  const r = await env.DB.prepare('UPDATE users SET approved = 1 WHERE id = ? AND approved = 0').bind(uid).run();
+  if (!r.meta.changes) return fail(404, 'not_found', 'ما في طلب بهالحساب.');
+  await env.DB.prepare('INSERT INTO audit (at, actor_id, group_id, action, target_id) VALUES (?, ?, NULL, ?, ?)')
+    .bind(Date.now(), me.id, 'approve_user', uid).run();
+  return json({ ok: true });
+}
+
+/** Rejecting deletes the account, and only while it is still waiting; approved accounts are switched off, never deleted. */
+async function adminReject(env: Env, me: User, uid: string): Promise<Response> {
+  const t = await env.DB.prepare('SELECT approved, role FROM users WHERE id = ?').bind(uid).first<{ approved: number; role: string }>();
+  if (!t || t.approved || t.role === 'superadmin') return fail(404, 'not_found', 'ما في طلب بهالحساب.');
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM users WHERE id = ? AND approved = 0').bind(uid),
+    env.DB.prepare('INSERT INTO audit (at, actor_id, group_id, action, target_id) VALUES (?, ?, NULL, ?, ?)')
+      .bind(Date.now(), me.id, 'reject_user', uid),
+  ]);
+  return json({ ok: true });
+}
+
+const ADMIN_USER = /^\/api\/admin\/users\/([0-9a-f-]{36})\/(disable|approve|reject)$/;
+
+/** What an account waiting for approval may still do. */
+const PENDING_ALLOWED = new Set(['GET /api/me', 'PATCH /api/me', 'DELETE /api/me', 'POST /api/password']);
 
 // ---------- router ----------
 
@@ -290,14 +314,20 @@ export default {
 
       const user = await currentUser(req, env);
       if (!user) return fail(401, 'signed_out', 'مو مسجّل دخول.');
+      if (!user.approved && !PENDING_ALLOWED.has(route))
+        return fail(403, 'pending_approval', 'حسابك بانتظار موافقة صاحب التطبيق.');
       if (route === 'GET /api/me') return json(profile(user));
       if (route === 'PATCH /api/me') return await updateMe(req, env, user);
       if (route === 'DELETE /api/me') return await deleteMe(req, env, user);
       if (url.pathname.startsWith('/api/admin/')) {
         if (user.role !== 'superadmin') return fail(403, 'forbidden', 'ما عندك صلاحية لهالشي.');
         if (route === 'GET /api/admin/users') return await adminUsers(env);
-        const m = url.pathname.match(ADMIN_DISABLE);
-        if (m && req.method === 'POST') return await adminDisable(req, env, user, m[1]);
+        const m = url.pathname.match(ADMIN_USER);
+        if (m && req.method === 'POST') {
+          if (m[2] === 'disable') return await adminDisable(req, env, user, m[1]);
+          if (m[2] === 'approve') return await adminApprove(env, user, m[1]);
+          if (m[2] === 'reject') return await adminReject(env, user, m[1]);
+        }
         return fail(404, 'not_found', 'Not found.');
       }
       const g = await groupsRoute(req, env, user, url.pathname);

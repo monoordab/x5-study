@@ -108,14 +108,15 @@ async function createInvite(req: Request, env: Env, me: User, gid: string) {
   const role = await myRole(env, gid, me.id);
   if (!role) return notFound();
   if (!can(role, 'invite')) return forbidden();
-  const body = await readJson<{ days?: number; max_uses?: number | null }>(req);
+  // every link is unique and works for one person only
+  const body = await readJson<{ days?: number; label?: string }>(req);
   const days = Math.min(30, Math.max(1, Math.round(Number(body?.days) || 7)));
-  const maxUses = body?.max_uses == null ? null : Math.min(100, Math.max(1, Math.round(Number(body.max_uses))));
-  const code = randomCode(12), now = Date.now();
-  await env.DB.prepare('INSERT INTO invites (code, group_id, created_by, created_at, expires_at, max_uses) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(code, gid, me.id, now, now + days * DAY, maxUses).run();
-  await log(env, me.id, gid, 'invite_create', null, `${days}d${maxUses ? `/${maxUses}` : ''}`);
-  return json({ code, expires_at: now + days * DAY, max_uses: maxUses }, 201);
+  const label = body?.label ? (cleanName(body.label) || '') : '';
+  const code = randomCode(16), now = Date.now();
+  await env.DB.prepare('INSERT INTO invites (code, group_id, created_by, created_at, expires_at, max_uses, label) VALUES (?, ?, ?, ?, ?, 1, ?)')
+    .bind(code, gid, me.id, now, now + days * DAY, label).run();
+  await log(env, me.id, gid, 'invite_create', null, label || `${days}d`);
+  return json({ code, expires_at: now + days * DAY, max_uses: 1, label }, 201);
 }
 
 async function listInvites(env: Env, me: User, gid: string) {
@@ -123,7 +124,7 @@ async function listInvites(env: Env, me: User, gid: string) {
   if (!role) return notFound();
   if (!can(role, 'invite')) return forbidden();
   const { results } = await env.DB.prepare(
-    'SELECT code, created_at, expires_at, max_uses, uses FROM invites WHERE group_id = ? AND revoked = 0 AND expires_at > ? ORDER BY created_at DESC'
+    'SELECT code, label, created_at, expires_at, max_uses, uses FROM invites WHERE group_id = ? AND revoked = 0 AND expires_at > ? AND uses < COALESCE(max_uses, 1) ORDER BY created_at DESC'
   ).bind(gid, Date.now()).all();
   return json({ invites: results });
 }
@@ -145,7 +146,7 @@ async function validInvite(env: Env, code: string) {
             (SELECT COUNT(*) FROM group_members x WHERE x.group_id = i.group_id) AS members
        FROM invites i JOIN groups g ON g.id = i.group_id WHERE i.code = ?`
   ).bind(code).first<{ group_id: string; expires_at: number; max_uses: number | null; uses: number; revoked: number; name: string; members: number }>();
-  if (!inv || inv.revoked || inv.expires_at < Date.now() || (inv.max_uses != null && inv.uses >= inv.max_uses)) return null;
+  if (!inv || inv.revoked || inv.expires_at < Date.now() || inv.uses >= (inv.max_uses ?? 1)) return null;
   return inv;
 }
 
@@ -161,10 +162,10 @@ async function join(env: Env, me: User, code: string) {
   if (!inv) return fail(404, 'invite_invalid', 'رابط الدعوة انتهى أو مو صحيح. اطلب رابط جديد.');
   if (await myRole(env, inv.group_id, me.id)) return json({ id: inv.group_id, already: true });
   if (inv.members >= MAX_MEMBERS) return fail(409, 'group_full', `المجموعة مليانة (${MAX_MEMBERS} عضو).`);
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO group_members (group_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(inv.group_id, me.id, Date.now()),
-    env.DB.prepare('UPDATE invites SET uses = uses + 1 WHERE code = ?').bind(code),
-  ]);
+  // claim the single use first, so two people opening the same link at once can't both get in
+  const claim = await env.DB.prepare('UPDATE invites SET uses = uses + 1 WHERE code = ? AND revoked = 0 AND uses < COALESCE(max_uses, 1)').bind(code).run();
+  if (!claim.meta.changes) return fail(404, 'invite_invalid', 'رابط الدعوة انستعمل أو انتهى. اطلب رابط جديد.');
+  await env.DB.prepare("INSERT INTO group_members (group_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(inv.group_id, me.id, Date.now()).run();
   await log(env, me.id, inv.group_id, 'join', me.id);
   return json({ id: inv.group_id, already: false }, 201);
 }

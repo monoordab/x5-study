@@ -12,6 +12,7 @@ export interface User {
   color: string;
   role: 'user' | 'superadmin';
   plan: string;
+  approved: boolean;
   tokenHash: string;
 }
 

@@ -56,12 +56,16 @@
     render();
   }
   tab.addEventListener('click', openTab);
-  document.addEventListener('click', e => { if (e.target.closest('[data-view],[data-go],[data-subgo],[data-azopen],[data-timer],[data-addcourse]')) { view.hidden = true; tab.setAttribute('aria-selected', 'false'); } }, true);
+  document.addEventListener('click', e => { const t = e.target.closest('.tabs .tab'); if ((t && t !== tab) || e.target.closest('[data-view],[data-go],[data-subgo],[data-azopen],[data-timer],[data-addcourse]')) { view.hidden = true; tab.setAttribute('aria-selected', 'false'); } }, true);
 
   // ---------- state ----------
   let groups = null, current = null, detail = null, invites = [], auditLog = null, msg = '', armed = '', joinCode = null, joinInfo = null;
   const params = new URLSearchParams(location.search);
-  if (params.get('join')) { joinCode = params.get('join').replace(/[^A-Za-z0-9]/g, '').slice(0, 32); }
+  if (params.get('join')) {
+    joinCode = params.get('join').replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
+    // take the code out of the address bar at once, so it isn't reused by whoever signs in next on this device
+    try { localStorage.setItem('x5-pending-join', joinCode); history.replaceState(null, '', location.pathname + '#groups'); } catch {}
+  }
 
   async function loadList() {
     const r = await A.api('GET', 'groups');
@@ -96,6 +100,15 @@
         <button class="btn" data-g="signin">سجّل دخول</button></div>`;
       return;
     }
+    if (me.approved === false) {
+      if (joinCode) { try { localStorage.setItem('x5-pending-join', joinCode); } catch {} }
+      view.innerHTML = `<div class="card g-hero"><h2>بانتظار الموافقة</h2>
+        <p class="muted">حسابك انعمل، وصاحب التطبيق لازم يوافق عليه قبل ما تقدر تدخل المجموعات.</p>
+        ${joinCode ? '<p>رابط الدعوة محفوظ، ورح يفتح لحاله بعد الموافقة.</p>' : ''}
+        <button class="btn ghost" data-g="recheck">شيك هلق</button></div>`;
+      return;
+    }
+    if (!joinCode) { try { const saved = localStorage.getItem('x5-pending-join'); if (saved) joinCode = saved; } catch {} }
     if (joinCode) {
       if (!joinInfo) { view.innerHTML = '<p class="muted">عم يفتح الدعوة…</p>'; await loadJoin(); return render(); }
       if (joinInfo.error) {
@@ -142,14 +155,14 @@
     };
     const inv = can(my, 'invite') ? `
       <div class="sec">
-        <div class="sec-head"><h2>روابط الدعوة</h2><span class="note">أي حدا معه الرابط بيقدر ينضم لحد ما ينتهي</span></div>
-        <form class="g-form" data-gform="invite">
-          <select class="field" name="days" aria-label="المدة"><option value="1">يوم واحد</option><option value="7" selected>أسبوع</option><option value="30">شهر</option></select>
-          <select class="field" name="max" aria-label="عدد المرات"><option value="">بدون حد</option><option value="1">لشخص واحد</option><option value="5">5 أشخاص</option><option value="20">20 شخص</option></select>
+        <div class="sec-head"><h2>روابط الدعوة</h2><span class="note">كل رابط لشخص واحد، وبيوقف بعد ما يستعمله</span></div>
+        <form class="g-form" data-gform="invite" autocomplete="off">
+          <input class="field" name="label" maxlength="40" placeholder="لمين الرابط؟ مثلاً: حسن">
+          <select class="field" name="days" aria-label="المدة" style="flex:0 1 140px"><option value="1">يوم واحد</option><option value="7" selected>أسبوع</option><option value="30">شهر</option></select>
           <button class="btn" type="submit">اعمل رابط</button>
         </form>
-        <div class="list">${invites.length ? invites.map(i => `<div class="g-inv"><code>${esc(inviteUrl(i.code))}</code>
-            <span class="muted">بينتهي ${fmtDate(i.expires_at)} · استُعمل ${i.uses}${i.max_uses ? ' من ' + i.max_uses : ''}</span>
+        <div class="list">${invites.length ? invites.map(i => `<div class="g-inv"><span class="n" style="font-weight:600">${i.label ? 'لـ ' + esc(i.label) : 'رابط دعوة'}</span><code>${esc(inviteUrl(i.code))}</code>
+            <span class="muted">لشخص واحد · بينتهي ${fmtDate(i.expires_at)}</span>
             <div class="g-acts" style="justify-content:flex-start"><button class="mini" data-g="copy" data-code="${i.code}">انسخ</button>
             <a class="mini" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`انضم لمجموعة "${d.group.name}" على X5 Plan: ${inviteUrl(i.code)}`)}">واتساب</a>
             ${armBtn(`revoke:${i.code}`, 'ألغيه', 'متأكد؟', true)}</div></div>`).join('') : '<div class="empty">ما في روابط فعّالة.</div>'}</div>
@@ -181,12 +194,14 @@
     const b = e.target.closest('[data-g]'); if (!b) return;
     const k = b.dataset.g;
     if (k === 'signin') return A.signIn(joinCode ? 'سجّل دخول لتنضم للمجموعة.' : null, () => { groups = null; joinInfo = null; render(); });
-    if (k === 'clearjoin') { joinCode = null; joinInfo = null; try { history.replaceState(null, '', location.pathname + '#groups'); } catch {} groups = null; return render(); }
-    if (k === 'gojoined') { current = joinInfo.group.id; detail = null; joinCode = null; joinInfo = null; try { history.replaceState(null, '', location.pathname + '#groups'); } catch {} return render(); }
+    if (k === 'recheck') { b.disabled = true; await A.refresh(); return render(); }
+    if (k === 'clearjoin') { try { localStorage.removeItem('x5-pending-join'); } catch {} joinCode = null; joinInfo = null; try { history.replaceState(null, '', location.pathname + '#groups'); } catch {} groups = null; return render(); }
+    if (k === 'gojoined') { try { localStorage.removeItem('x5-pending-join'); } catch {} current = joinInfo.group.id; detail = null; joinCode = null; joinInfo = null; try { history.replaceState(null, '', location.pathname + '#groups'); } catch {} return render(); }
     if (k === 'join') {
       b.disabled = true;
       const r = await A.api('POST', `invites/${joinCode}/join`);
       if (!r.ok) { msg = r.data.message || 'ما زبط.'; b.disabled = false; return render(); }
+      try { localStorage.removeItem('x5-pending-join'); } catch {}
       current = r.data.id; detail = null; groups = null; joinCode = null; joinInfo = null;
       try { history.replaceState(null, '', location.pathname + '#groups'); } catch {}
       return render();
@@ -222,7 +237,7 @@
     const sub = f.querySelector('[type=submit]'); if (sub) sub.disabled = true;
     if (k === 'create') await act(async () => { const r = await A.api('POST', 'groups', { name: v.name }); if (r.ok) { current = r.data.id; detail = null; groups = null; } return r; });
     if (k === 'rename') await act(async () => { const r = await A.api('PATCH', `groups/${current}`, { name: v.name }); if (r.ok) await loadDetail(current); return r; });
-    if (k === 'invite') await act(async () => { const r = await A.api('POST', `groups/${current}/invites`, { days: Number(v.days), max_uses: v.max ? Number(v.max) : null }); if (r.ok) await loadDetail(current); return r; });
+    if (k === 'invite') await act(async () => { const r = await A.api('POST', `groups/${current}/invites`, { days: Number(v.days), label: v.label || '' }); if (r.ok) await loadDetail(current); return r; });
   });
 
   // keep the member list fresh while the group is open
@@ -231,8 +246,8 @@
     await loadDetail(current); if (current && !armed) renderDetail();
   }, 20000);
 
-  let lastEmail = A.me.email;
-  window.addEventListener('x5-account', () => { if (A.me.email === lastEmail) return; lastEmail = A.me.email; groups = null; current = null; detail = null; if (!view.hidden) render(); });
+  let lastEmail = A.me.email, lastApproved = A.me.approved;
+  window.addEventListener('x5-account', () => { if (A.me.email === lastEmail && A.me.approved === lastApproved) return; lastEmail = A.me.email; lastApproved = A.me.approved; groups = null; current = null; detail = null; joinInfo = null; if (!view.hidden) render(); });
 
   if (joinCode || location.hash === '#groups') openTab();
 })();

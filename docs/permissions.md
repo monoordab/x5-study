@@ -13,6 +13,18 @@ The app only hides what you are not allowed to do; the server refuses it anyway.
 
 Nobody can change their own or anyone else's account role through the app.
 
+## New accounts wait for approval
+
+A new account is created **waiting**. Until the app owner approves it in "الإدارة", it can only read and edit its own
+profile, change its password or delete itself; everything else (groups, invites, sync) is refused with `pending_approval`.
+The app still works on that device offline, and what was done is uploaded after approval.
+
+| Action | Who |
+|---|---|
+| Approve a waiting account | superadmin only |
+| Reject a waiting account (deletes it) | superadmin only; an approved account can't be rejected, only switched off |
+| Approve yourself | nobody |
+
 ## Group roles (per group)
 
 | Role | Who |
@@ -51,6 +63,8 @@ Nobody can change their own or anyone else's account role through the app.
 
 ## Limits
 
-- An invite link expires (1–30 days, default 7) and can be limited to a number of uses; it can be revoked.
+- Every invite link is unique (16 random characters) and works **once**; the server claims the use before adding the
+  member, so two people opening the same link at the same moment can't both get in. It may name who it is for,
+  expires after 1–30 days (default 7) and can be revoked. A `max_uses` sent by the app is ignored.
 - One person can own at most 10 groups; a group holds at most 50 members.
 - Every change in a group (join, leave, remove, role change, invite, rename, ownership) is written to the group's activity log.

@@ -64,7 +64,10 @@
     const r = await api('GET', 'me');
     if (r.status === 401) { signedOut(); return false; }
     if (!r.ok) return false;
-    Object.assign(meta, { id: r.data.id, email: r.data.email, name: r.data.name, color: r.data.color, role: r.data.role });
+    const wasWaiting = meta.approved === false;
+    Object.assign(meta, { id: r.data.id, email: r.data.email, name: r.data.name, color: r.data.color, role: r.data.role, approved: !!r.data.approved });
+    if (!meta.approved) setState('waiting');
+    else if (wasWaiting) setState('synced');
     saveMeta();
     if (setPlan(r.data.plan)) { location.reload(); return 'reload'; }
     return true;
@@ -74,7 +77,7 @@
   function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(push, PUSH_DELAY); setState('pending'); }
 
   async function push(force = false) {
-    if (!meta.email || busy) return;
+    if (!meta.email || busy || meta.approved === false) return;
     if (!navigator.onLine) return setState('offline');
     const data = localData(); if (!data) return;
     busy = true; setState('saving');
@@ -89,7 +92,7 @@
   }
 
   async function pull() {
-    if (!meta.email) return;
+    if (!meta.email || meta.approved === false) return;
     if (!navigator.onLine) return setState('offline');
     try {
       const r = await api('GET', 'progress');
@@ -110,14 +113,15 @@
 
   // after sign-in / sign-up: decide which copy wins
   async function firstSync(isNew) {
-    const prevOwner = meta.owner;
-    if ((await refreshMe()) === 'reload') return;
-    // progress left on this device by a different account is never uploaded to this one
-    if (prevOwner && prevOwner !== meta.id) {
+    // progress left on this device by a different account is never uploaded to this one.
+    // Checked before anything else, because refreshMe() may reload the page to switch plans.
+    if (meta.owner && meta.owner !== meta.id) {
       try { localStorage.removeItem(KEY); } catch {}
       meta.dirty = false;
     }
     meta.owner = meta.id; saveMeta();
+    if ((await refreshMe()) === 'reload') return;
+    if (!meta.approved) return openDialog('waiting');
     const local = localData();
     const r = await api('GET', 'progress');
     const remote = r.ok ? r.data : { data: null, updated_at: 0 };
@@ -132,7 +136,7 @@
   .x5acct .av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:700;color:#0B0E24}
   .x5acct i{width:7px;height:7px;border-radius:50%;background:var(--faint);display:inline-block}
   .x5acct[data-s="synced"] i{background:var(--done)} .x5acct[data-s="saving"] i,.x5acct[data-s="pending"] i{background:var(--accent)}
-  .x5acct[data-s="conflict"] i,.x5acct[data-s="error"] i{background:var(--warn)}
+  .x5acct[data-s="conflict"] i,.x5acct[data-s="error"] i,.x5acct[data-s="waiting"] i{background:var(--warn)}
   .x5dlg{border:0;border-radius:18px;padding:0;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 24px 60px rgb(0 0 0/.45)}
   .x5dlg::backdrop{background:rgb(5 7 20/.6)}
   .x5dlg form,.x5dlg .pane{display:flex;flex-direction:column;gap:12px;padding:22px}
@@ -168,7 +172,7 @@
   const swatches = (sel, name = 'color') => `<div class="x5sw" role="radiogroup" aria-label="لونك">${COLORS.map((c, i) =>
     `<label><input type="radio" name="${name}" value="${c}" ${c === sel || (!sel && i === 0) ? 'checked' : ''} aria-label="لون ${i + 1}"><span style="background:${c}"></span></label>`).join('')}</div>`;
 
-  const LABEL = { idle: 'سجّل دخول', pending: 'بانتظار الرفع', saving: 'عم يرفع…', synced: 'متزامن', offline: 'بدون انترنت', error: 'ما زبط الرفع', conflict: 'في نسختين' };
+  const LABEL = { waiting: 'بانتظار الموافقة', idle: 'سجّل دخول', pending: 'بانتظار الرفع', saving: 'عم يرفع…', synced: 'متزامن', offline: 'بدون انترنت', error: 'ما زبط الرفع', conflict: 'في نسختين' };
   function setState(s) { state = s; render(); }
   function render() {
     btn.dataset.s = meta.email ? state : 'idle';
@@ -237,6 +241,13 @@
         <button class="btn" type="submit" style="background:var(--warn);color:#0B0E24">احذف حسابي نهائياً</button>
         <div class="row2"><button type="button" class="lnk" data-xgo="account">رجوع</button>${close}</div>
       </form>`;
+    } else if (view === 'waiting') {
+      dlg.innerHTML = `<div class="pane">
+        <h2>انعمل حسابك ✓</h2>
+        <p class="muted">حسابك بانتظار موافقة صاحب التطبيق. لما يوافق، بتقدر تدخل مجموعاتك وتتزامن بياناتك.</p>
+        <p class="muted">لحد هداك الوقت، التطبيق بيشتغل عادي على هالجهاز، وكل شي بتعمله بينحفظ وبينرفع لحالو بعد الموافقة.</p>
+        <button class="btn" type="button" data-close>تمام</button>
+      </div>`;
     } else if (view === 'choose') {
       dlg.innerHTML = `<div class="pane">
         <h2>عندك تقدم بمكانين</h2>
@@ -284,7 +295,7 @@
       if (kind === 'password') { err.style.color = 'var(--done)'; err.textContent = 'تغيّرت كلمة المرور.'; form.reset(); return; }
       if (kind === 'profile') { Object.assign(meta, { name: r.data.name, color: r.data.color }); saveMeta(); render(); err.style.color = 'var(--done)'; err.textContent = 'انحفظ.'; return; }
       if (kind === 'delete') { signedOut(); closeDialog(); return; }
-      meta.email = r.data.email; meta.base = 0; saveMeta(); setState('saving');
+      meta.email = r.data.email; meta.id = r.data.id; meta.base = 0; saveMeta(); setState('saving');
       await firstSync(kind === 'signup');
       if (afterLogin) { const fn = afterLogin; afterLogin = null; fn(); }
     } catch { err.textContent = 'ما في اتصال بالسيرفر.'; }
@@ -296,13 +307,17 @@
   window.X5Account = {
     get me() { return { ...meta }; },
     api,
+    refresh: refreshMe,
     signIn(note, then) { afterLogin = then || null; openDialog('signup', note); },
   };
 
   // ---------- lifecycle ----------
   window.addEventListener('online', () => { pull(); });
   window.addEventListener('offline', () => setState('offline'));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(); else if (meta.dirty && meta.email) push(); });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible') { if (meta.email && meta.approved === false) await refreshMe(); pull(); }
+    else if (meta.dirty && meta.email) push();
+  });
 
   render();
   if (meta.email) refreshMe().then(ok => { if (ok === true) pull(); });
