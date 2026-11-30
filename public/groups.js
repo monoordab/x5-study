@@ -1,0 +1,238 @@
+/* X5 Plan — "جماعتي": groups, invite links, members and roles.
+ * Every action is checked again by the server (src/groups.ts); the rules here only decide which buttons to show.
+ * Needs sync.js (window.X5Account) loaded first.
+ */
+(function () {
+  const A = window.X5Account;
+  if (!A) return;
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ROLE = { owner: 'المالك', admin: 'مشرف', member: 'عضو' };
+
+  // same table as the server's can()
+  function can(role, action) {
+    if (!role) return false;
+    if (['rename', 'invite', 'view_audit', 'remove_member'].includes(action)) return role === 'owner' || role === 'admin';
+    if (['remove_admin', 'set_role', 'transfer', 'delete_group'].includes(action)) return role === 'owner';
+    return action === 'view';
+  }
+
+  // ---------- tab + view ----------
+  const css = `
+  .g-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#0B0E24;flex:none}
+  .g-role{font-size:.72rem;border-radius:999px;padding:1px 9px;font-weight:600;white-space:nowrap}
+  .g-role.owner{background:var(--accent);color:var(--on-accent)} .g-role.admin{background:var(--done);color:#0B0E24} .g-role.member{background:var(--sunk);color:var(--muted)}
+  .g-row{display:flex;align-items:center;gap:12px;padding:12px 14px;min-width:0}
+  .g-row .b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .g-row .n{font-weight:600;overflow-wrap:anywhere;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .g-row .s{font-size:.78rem;color:var(--muted)}
+  .g-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  button.g-open{border:0;background:none;text-align:start;width:100%;color:inherit}
+  button.g-open:hover{background:var(--sunk)}
+  .g-form{display:flex;gap:8px;flex-wrap:wrap}
+  .g-form .field{flex:1 1 200px}
+  .g-inv{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
+  .g-inv code{direction:ltr;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+  .g-log{font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;margin-top:10px}
+  .g-hero{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+  .g-danger{color:var(--warn)!important}
+  @media (max-width:560px){.g-row{flex-wrap:wrap}.g-acts{width:100%;justify-content:flex-start;padding-inline-start:48px}}
+  `;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  const tab = document.createElement('button');
+  tab.className = 'tab'; tab.setAttribute('role', 'tab'); tab.id = 'tab-groups'; tab.dataset.cat = 'todo';
+  tab.innerHTML = '<span class="dot" style="background:var(--accent)"></span>جماعتي';
+  const todoTab = $('#tab-todo'); (todoTab ? todoTab.after(tab) : $('.tabs').appendChild(tab));
+
+  const view = document.createElement('div');
+  view.className = 'view'; view.id = 'view-groups'; view.hidden = true; view.setAttribute('role', 'tabpanel');
+  $('#view-tools').after(view);
+
+  function openTab() {
+    document.querySelectorAll('.view').forEach(v => { v.hidden = v !== view; });
+    document.querySelectorAll('.tabs .tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+    try { history.replaceState(null, '', '#groups' + (joinCode ? '' : '')); } catch {}
+    render();
+  }
+  tab.addEventListener('click', openTab);
+  document.addEventListener('click', e => { if (e.target.closest('[data-view],[data-go],[data-subgo],[data-azopen],[data-timer],[data-addcourse]')) { view.hidden = true; tab.setAttribute('aria-selected', 'false'); } }, true);
+
+  // ---------- state ----------
+  let groups = null, current = null, detail = null, invites = [], auditLog = null, msg = '', armed = '', joinCode = null, joinInfo = null;
+  const params = new URLSearchParams(location.search);
+  if (params.get('join')) { joinCode = params.get('join').replace(/[^A-Za-z0-9]/g, '').slice(0, 32); }
+
+  async function loadList() {
+    const r = await A.api('GET', 'groups');
+    groups = r.ok ? r.data.groups : [];
+  }
+  async function loadDetail(id) {
+    const r = await A.api('GET', 'groups/' + id);
+    if (!r.ok) { detail = null; current = null; msg = r.data.message || 'ما قدرت افتح المجموعة.'; return; }
+    detail = r.data;
+    invites = [];
+    if (can(detail.myRole, 'invite')) {
+      const i = await A.api('GET', `groups/${id}/invites`);
+      invites = i.ok ? i.data.invites : [];
+    }
+  }
+  async function loadJoin() {
+    const r = await A.api('GET', 'invites/' + joinCode);
+    joinInfo = r.ok ? r.data : { error: r.data.message || 'رابط الدعوة مو صحيح.' };
+  }
+
+  // ---------- render ----------
+  const av = m => `<span class="g-av" style="background:${esc(m.color || '#8C96FF')}">${esc((String(m.name || '?').trim()[0] || '?').toUpperCase())}</span>`;
+  const fmtDate = t => new Date(t).toLocaleDateString('ar-SY-u-nu-latn', { day: 'numeric', month: 'long' });
+  const inviteUrl = code => `${location.origin}/?join=${code}`;
+
+  async function render() {
+    if (view.hidden) return;
+    const me = A.me;
+    if (!me.email) {
+      view.innerHTML = `<div class="card g-hero"><h2>جماعتي</h2><p class="muted">اعمل مجموعة لولاد عمك أو أصحابك، وابعتلهم رابط دعوة. تقدمك الشخصي بيضل خاص فيك.</p>
+        ${joinCode ? '<p>عندك دعوة لمجموعة. سجّل دخول أو اعمل حساب لتنضم.</p>' : ''}
+        <button class="btn" data-g="signin">سجّل دخول</button></div>`;
+      return;
+    }
+    if (joinCode) {
+      if (!joinInfo) { view.innerHTML = '<p class="muted">عم يفتح الدعوة…</p>'; await loadJoin(); return render(); }
+      if (joinInfo.error) {
+        view.innerHTML = `<div class="card g-hero"><h2>رابط الدعوة</h2><p class="muted">${esc(joinInfo.error)}</p><button class="btn ghost" data-g="clearjoin">رجوع لمجموعاتي</button></div>`;
+        return;
+      }
+      view.innerHTML = `<div class="card g-hero"><span class="muted">دعوة لمجموعة</span><h2>${esc(joinInfo.group.name)}</h2>
+        <p class="muted">${joinInfo.group.members} عضو. لما تنضم، الأعضاء بيشوفوا اسمك ولونك بس، مو إيميلك ولا تقدمك.</p>
+        ${joinInfo.already ? '<p>إنت عضو فيها من قبل.</p><button class="btn" data-g="gojoined">افتح المجموعة</button>' : '<div class="g-form"><button class="btn" data-g="join">انضم</button><button class="btn ghost" data-g="clearjoin">لا شكراً</button></div>'}
+        <span class="err" style="color:var(--warn)">${esc(msg)}</span></div>`;
+      return;
+    }
+    if (current) {
+      if (!detail) { view.innerHTML = '<p class="muted">عم يحمّل…</p>'; await loadDetail(current); return render(); }
+      return renderDetail();
+    }
+    if (!groups) { view.innerHTML = '<p class="muted">عم يحمّل مجموعاتك…</p>'; await loadList(); return render(); }
+    view.innerHTML = `
+      <div class="sec">
+        <div class="sec-head"><h2>جماعتي</h2><span class="note">مجموعات بتجمعك بأهلك وأصحابك</span></div>
+        <div class="list">${groups.length ? groups.map(g => `<button class="g-open" data-g="open" data-id="${g.id}"><div class="g-row"><div class="b"><span class="n">${esc(g.name)} <span class="g-role ${g.role}">${ROLE[g.role]}</span></span><span class="s">${g.members} عضو</span></div><span class="muted">فتح ←</span></div></button>`).join('')
+          : '<div class="empty">ما عندك مجموعات لسا. اعمل وحدة وابعت رابطها لجماعتك.</div>'}</div>
+      </div>
+      <form class="g-form" data-gform="create" autocomplete="off">
+        <input class="field" name="name" maxlength="40" placeholder="اسم المجموعة، مثلاً: ولاد العم" required>
+        <button class="btn" type="submit">اعمل مجموعة</button>
+      </form>
+      <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
+  }
+
+  function renderDetail() {
+    const d = detail, my = d.myRole, me = d.me;
+    const memberRow = m => {
+      const self = m.id === me, acts = [];
+      if (!self && m.role !== 'owner') {
+        if (can(my, 'set_role')) acts.push(m.role === 'member'
+          ? `<button class="mini" data-g="role" data-uid="${m.id}" data-role="admin">خلّيه مشرف</button>`
+          : `<button class="mini" data-g="role" data-uid="${m.id}" data-role="member">رجّعه عضو</button>`);
+        if (can(my, 'transfer')) acts.push(armBtn(`transfer:${m.id}`, 'سلّمه الملكية', 'متأكد؟ رح تصير مشرف'));
+        if ((m.role === 'member' && can(my, 'remove_member')) || (m.role === 'admin' && can(my, 'remove_admin')))
+          acts.push(armBtn(`remove:${m.id}`, 'شيله', 'متأكد؟ اكبس كمان مرة', true));
+      }
+      return `<div class="g-row">${av(m)}<div class="b"><span class="n">${esc(m.name)}${self ? ' <span class="muted">(إنت)</span>' : ''} <span class="g-role ${m.role}">${ROLE[m.role]}</span></span><span class="s">انضم ${fmtDate(m.joined_at)}</span></div><div class="g-acts">${acts.join('')}</div></div>`;
+    };
+    const inv = can(my, 'invite') ? `
+      <div class="sec">
+        <div class="sec-head"><h2>روابط الدعوة</h2><span class="note">أي حدا معه الرابط بيقدر ينضم لحد ما ينتهي</span></div>
+        <form class="g-form" data-gform="invite">
+          <select class="field" name="days" aria-label="المدة"><option value="1">يوم واحد</option><option value="7" selected>أسبوع</option><option value="30">شهر</option></select>
+          <select class="field" name="max" aria-label="عدد المرات"><option value="">بدون حد</option><option value="1">لشخص واحد</option><option value="5">5 أشخاص</option><option value="20">20 شخص</option></select>
+          <button class="btn" type="submit">اعمل رابط</button>
+        </form>
+        <div class="list">${invites.length ? invites.map(i => `<div class="g-inv"><code>${esc(inviteUrl(i.code))}</code>
+            <span class="muted">بينتهي ${fmtDate(i.expires_at)} · استُعمل ${i.uses}${i.max_uses ? ' من ' + i.max_uses : ''}</span>
+            <div class="g-acts" style="justify-content:flex-start"><button class="mini" data-g="copy" data-code="${i.code}">انسخ</button>
+            <a class="mini" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`انضم لمجموعة "${d.group.name}" على X5 Plan: ${inviteUrl(i.code)}`)}">واتساب</a>
+            ${armBtn(`revoke:${i.code}`, 'ألغيه', 'متأكد؟', true)}</div></div>`).join('') : '<div class="empty">ما في روابط فعّالة.</div>'}</div>
+      </div>` : '';
+    const log = can(my, 'view_audit') ? `<details class="card"><summary data-g="audit">سجل النشاط</summary><div class="g-log">${auditLog ? auditLog.map(a => `<span>${fmtDate(a.at)} · ${esc(a.actor || '—')} ${esc(ACTION[a.action] || a.action)} ${esc(a.target || '')}</span>`).join('') || 'ما في شي لسا.' : 'عم يحمّل…'}</div></details>` : '';
+    view.innerHTML = `
+      <div class="row2" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="golink" data-g="back">→ مجموعاتي</button><span class="g-role ${my}">إنت ${ROLE[my]}</span></div>
+      <div class="sec">
+        <div class="sec-head"><h2>${esc(d.group.name)}</h2><span class="note num">${d.members.length} عضو</span></div>
+        ${can(my, 'rename') ? `<details><summary>غيّر الاسم</summary><form class="g-form" data-gform="rename" style="margin-top:8px"><input class="field" name="name" maxlength="40" value="${esc(d.group.name)}" required><button class="btn ghost" type="submit">احفظ</button></form></details>` : ''}
+        <div class="list">${d.members.map(memberRow).join('')}</div>
+      </div>
+      ${inv}
+      ${log}
+      <div class="card" style="display:flex;flex-direction:column;gap:8px">
+        ${my === 'owner'
+          ? `<span class="muted">إنت المالك. لتطلع، سلّم الملكية لحدا من الأعضاء أول.</span>${armBtn('delete', 'احذف المجموعة', 'متأكد؟ رح تنحذف لكل الأعضاء', true)}`
+          : armBtn('leave', 'اطلع من المجموعة', 'متأكد؟ اكبس كمان مرة', true)}
+      </div>
+      <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
+  }
+  const ACTION = { create: 'عمل المجموعة', join: 'انضم', leave: 'طلع', remove: 'شال', set_role: 'غيّر دور', transfer: 'سلّم الملكية لـ', rename: 'غيّر الاسم لـ', invite_create: 'عمل رابط دعوة', invite_revoke: 'ألغى رابط دعوة', delete_group: 'حذف المجموعة' };
+  const armBtn = (key, label, sure, danger) => `<button class="mini ${danger ? 'weak g-danger' : ''}" data-g="arm" data-key="${esc(key)}">${armed === key ? sure : label}</button>`;
+
+  // ---------- actions ----------
+  async function act(fn) { msg = ''; const r = await fn(); if (r && !r.ok) msg = r.data.message || 'ما زبط.'; render(); return r; }
+
+  view.addEventListener('click', async e => {
+    const b = e.target.closest('[data-g]'); if (!b) return;
+    const k = b.dataset.g;
+    if (k === 'signin') return A.signIn(joinCode ? 'سجّل دخول لتنضم للمجموعة.' : null, () => { groups = null; joinInfo = null; render(); });
+    if (k === 'clearjoin') { joinCode = null; joinInfo = null; try { history.replaceState(null, '', location.pathname + '#groups'); } catch {} groups = null; return render(); }
+    if (k === 'gojoined') { current = joinInfo.group.id; detail = null; joinCode = null; joinInfo = null; try { history.replaceState(null, '', location.pathname + '#groups'); } catch {} return render(); }
+    if (k === 'join') {
+      b.disabled = true;
+      const r = await A.api('POST', `invites/${joinCode}/join`);
+      if (!r.ok) { msg = r.data.message || 'ما زبط.'; b.disabled = false; return render(); }
+      current = r.data.id; detail = null; groups = null; joinCode = null; joinInfo = null;
+      try { history.replaceState(null, '', location.pathname + '#groups'); } catch {}
+      return render();
+    }
+    if (k === 'open') { current = b.dataset.id; detail = null; auditLog = null; msg = ''; return render(); }
+    if (k === 'back') { current = null; detail = null; groups = null; msg = ''; return render(); }
+    if (k === 'audit') {
+      if (auditLog === null) { const r = await A.api('GET', `groups/${current}/audit`); auditLog = r.ok ? r.data.entries : []; renderDetail(); view.querySelector('details.card').open = true; }
+      return;
+    }
+    if (k === 'copy') {
+      const url = inviteUrl(b.dataset.code);
+      try { await navigator.clipboard.writeText(url); b.textContent = 'انتسخ ✓'; } catch { prompt('انسخ الرابط', url); }
+      return;
+    }
+    if (k === 'role') return act(async () => { const r = await A.api('POST', `groups/${current}/members/${b.dataset.uid}/role`, { role: b.dataset.role }); if (r.ok) await loadDetail(current); return r; });
+    if (k === 'arm') {
+      const key = b.dataset.key;
+      if (armed !== key) { armed = key; renderDetail(); setTimeout(() => { if (armed === key) { armed = ''; if (current) renderDetail(); } }, 4000); return; }
+      armed = '';
+      const [what, id] = key.split(':');
+      if (what === 'remove') return act(async () => { const r = await A.api('DELETE', `groups/${current}/members/${id}`); if (r.ok) await loadDetail(current); return r; });
+      if (what === 'transfer') return act(async () => { const r = await A.api('POST', `groups/${current}/transfer`, { user_id: id }); if (r.ok) await loadDetail(current); return r; });
+      if (what === 'revoke') return act(async () => { const r = await A.api('DELETE', `invites/${id}`); if (r.ok) await loadDetail(current); return r; });
+      if (what === 'leave') return act(async () => { const r = await A.api('DELETE', `groups/${current}/members/${detail.me}`); if (r.ok) { current = null; detail = null; groups = null; } return r; });
+      if (what === 'delete') return act(async () => { const r = await A.api('DELETE', `groups/${current}`); if (r.ok) { current = null; detail = null; groups = null; } return r; });
+    }
+  });
+
+  view.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, k = f.dataset.gform, v = Object.fromEntries(new FormData(f));
+    const sub = f.querySelector('[type=submit]'); if (sub) sub.disabled = true;
+    if (k === 'create') await act(async () => { const r = await A.api('POST', 'groups', { name: v.name }); if (r.ok) { current = r.data.id; detail = null; groups = null; } return r; });
+    if (k === 'rename') await act(async () => { const r = await A.api('PATCH', `groups/${current}`, { name: v.name }); if (r.ok) await loadDetail(current); return r; });
+    if (k === 'invite') await act(async () => { const r = await A.api('POST', `groups/${current}/invites`, { days: Number(v.days), max_uses: v.max ? Number(v.max) : null }); if (r.ok) await loadDetail(current); return r; });
+  });
+
+  // keep the member list fresh while the group is open
+  setInterval(async () => {
+    if (view.hidden || !current || !detail || document.visibilityState !== 'visible' || armed) return;
+    await loadDetail(current); if (current && !armed) renderDetail();
+  }, 20000);
+
+  let lastEmail = A.me.email;
+  window.addEventListener('x5-account', () => { if (A.me.email === lastEmail) return; lastEmail = A.me.email; groups = null; current = null; detail = null; if (!view.hidden) render(); });
+
+  if (joinCode || location.hash === '#groups') openTab();
+})();

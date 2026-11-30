@@ -7,8 +7,8 @@
    One accent; category colour survives only as a small dot. Few borders, separation by space and hairlines. */
 /* Identity "Night": dark-first. Navy ground, coral for actions, mint for anything done. */
 :root{
-  --bg:#0F1330; --surface:#1C2250; --sunk:#262D63; --ink:#EEF0FF; --muted:#A9AEDA; --faint:#8088C4; --line:#2E3566;
-  --accent:#FF6B4A; --soft:#3A2A55; --on-accent:#0F1330; --accent-ink:#FF8A6E;
+  --bg:#080B1F; --surface:#1B2257; --sunk:#2C3577; --ink:#F4F5FF; --muted:#B7BCE6; --faint:#8F97D4; --line:#3A438A;
+  --accent:#FF6B4A; --soft:#4A2E4F; --on-accent:#0B0E24; --accent-ink:#FF9C84;
   --done:#4FD1A5; --ok:#4FD1A5; --warn:#FFB15C;
   --d-lang:#4FD1A5; --d-code:#8C96FF; --d-deen:#FFC857; --d-read:#FF8FAB; --d-todo:#FF6B4A;
   --display:"Rubik","Segoe UI",Tahoma,system-ui,sans-serif;
@@ -17,13 +17,13 @@
   --r:14px; color-scheme:dark;
 }
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
-  --bg:#F3F4FB; --surface:#FFFFFF; --sunk:#E8EAF6; --ink:#0F1330; --muted:#4E5480; --faint:#686E9C; --line:#DCDFF0;
-  --accent:#E5482A; --soft:#FDE6DF; --on-accent:#FFFFFF; --accent-ink:#C23A1E;
+  --bg:#E6E9F5; --surface:#FFFFFF; --sunk:#DCE0F2; --ink:#0B0E24; --muted:#454B78; --faint:#5F6596; --line:#C5CAE4;
+  --accent:#E5482A; --soft:#FFDCD2; --on-accent:#FFFFFF; --accent-ink:#B33318;
   --done:#0E9C74; --ok:#0E9C74; --warn:#B4541A;
   --d-lang:#0E9C74; --d-code:#4B55C9; --d-deen:#C28A0E; --d-read:#C2477A; --d-todo:#E5482A; color-scheme:light}}
 :root[data-theme="light"]{
-  --bg:#F3F4FB; --surface:#FFFFFF; --sunk:#E8EAF6; --ink:#0F1330; --muted:#4E5480; --faint:#686E9C; --line:#DCDFF0;
-  --accent:#E5482A; --soft:#FDE6DF; --on-accent:#FFFFFF; --accent-ink:#C23A1E;
+  --bg:#E6E9F5; --surface:#FFFFFF; --sunk:#DCE0F2; --ink:#0B0E24; --muted:#454B78; --faint:#5F6596; --line:#C5CAE4;
+  --accent:#E5482A; --soft:#FFDCD2; --on-accent:#FFFFFF; --accent-ink:#B33318;
   --done:#0E9C74; --ok:#0E9C74; --warn:#B4541A;
   --d-lang:#0E9C74; --d-code:#4B55C9; --d-deen:#C28A0E; --d-read:#C2477A; --d-todo:#E5482A; color-scheme:light}
 *{box-sizing:border-box}
@@ -68,8 +68,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .sec{display:flex;flex-direction:column;gap:10px}
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .sec-head .note,.sub-note{color:var(--muted);font-size:.85rem}
-.card{background:var(--surface);border-radius:var(--r);padding:16px;box-shadow:0 0 0 1px var(--line)}
-.list{background:var(--surface);border-radius:var(--r);box-shadow:0 0 0 1px var(--line);overflow:hidden}
+.card{background:var(--surface);border-radius:var(--r);padding:16px;box-shadow:0 0 0 1px var(--line),0 6px 18px rgb(0 0 0/.18)}
+.list{background:var(--surface);border-radius:var(--r);box-shadow:0 0 0 1px var(--line),0 6px 18px rgb(0 0 0/.18);overflow:hidden}
 .list>*+*{border-top:1px solid var(--line)}
 .bar{height:5px;border-radius:99px;background:var(--sunk);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--done);border-radius:99px;transition:width .3s}
@@ -129,7 +129,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .row .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .row.done .ttl{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
 .row.done .acts{opacity:.5}
-.row.next{background:linear-gradient(90deg,transparent,var(--soft))}
+.row.next{background:var(--soft);box-shadow:inset -4px 0 0 var(--accent)}
 .row .now{font-size:.68rem;color:var(--accent);font-weight:600;border:1px solid var(--accent);border-radius:999px;padding:0 7px}
 .pair{display:flex;gap:10px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
 .pair span{display:inline-flex;align-items:center;gap:4px}
@@ -590,6 +590,10 @@ form.add{display:grid;grid-template-columns:2fr 1.4fr 110px auto;gap:8px}
 const CHECK='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CATS={lang:'لغات',code:'برمجة',deen:'ديني',read:'ثقافة'};
+/* 'x5' = the owner's own program (his courses, roadmap, Zad, memorised juz). Everyone else gets 'basic':
+   the same tools, but an empty plan they fill themselves. The server decides the plan per account (/api/me). */
+const PLAN=(()=>{try{return localStorage.getItem('x5-plan')}catch(_){return null}})()||window.X5_DEFAULT_PLAN||'x5';
+const BASIC=PLAN!=='x5';
 
 const TRACKS=[
  {id:'de',cat:'lang',name:'ألماني — ضياء العبد الله (A1→B1)',src:'D:\\Courses\\لغات\\ضياء العبد الله ألماني',total:154,perDay:4,avgMin:19.1},
@@ -687,7 +691,7 @@ const ZAD_SUBJ=[
 const VIEWS=['home','lang','code','deen','read','todo','tools'];
 const MUSHAF=604;
 const BOX_DAYS=[0,1,2,4,8,16];
-const HIFZ_SEED=()=>{const p={};for(let i=542;i<=604;i++)p[i]={s:'old'};return p};
+const HIFZ_SEED=()=>{const p={};if(!BASIC)for(let i=542;i<=604;i++)p[i]={s:'old'};return p};
 const juzStart=j=>j===1?1:2+20*(j-1);
 const juzEnd=j=>j===30?604:juzStart(j+1)-1;
 const DHIKR_DEFAULT=[
@@ -826,11 +830,20 @@ function renderToday(){
    {id:'masaa',cat:'deen',on:!!dk.masaa,chk:`data-dk="chk" data-id="masaa"`,ttl:'أذكار المساء',sub:'بعد العصر',acts:`<button class="mini" data-azopen="m">اقرأ</button>`},
    {id:'nawm',cat:'deen',on:!!dk.nawm,chk:`data-dk="chk" data-id="nawm"`,ttl:'أذكار النوم',sub:'قبل ما تنام',acts:`<button class="mini" data-azopen="n">اقرأ</button>`},
   ];
+  if(BASIC){
+    const cs=state.courses.slice(0,3);
+    const study={id:'lang',cat:'lang',on:!!dd.lang,chk:`data-done="lang"`,ttl:'دراستي',
+      sub:cs.length?`<span class="pair">${cs.map(c=>`<span>${esc(c.name)} <b class="num">${v(c.id)}/${Math.max(1,Math.ceil(c.perDay))}</b></span>`).join('')}${due?`<span>${due} كلمة للمراجعة</span>`:''}</span>`:'ضيف الكورسات اللي عم تدرسها، وبتظهر هون كل يوم',
+      acts:cs.length?cs.map(c=>`<button class="step plus" data-t="${c.id}" data-d="1" ${dis}>+ ${esc(c.name.length>12?c.name.slice(0,12)+'…':c.name)}</button>`).join(''):`<button class="mini" data-addcourse="lang">ضيف كورس</button>`};
+    rows.splice(rows.findIndex(r=>r.id==='lang'),1,study);
+    rows.splice(rows.findIndex(r=>r.id==='code'),1);
+    rows[1].sub=`الورد ${qt}/${qGoal()} صفحة`+(Object.keys(state.hifz.pages).length?` · حفظ ومراجعة: باقي ${hl} صفحة`:'');
+  }
   const n=rows.filter(r=>r.on).length,nextId=(rows.find(r=>!r.on)||{}).id;
   const d=new Date();
   $('#heroDate').textContent=d.toLocaleDateString('ar-SY-u-nu-latn',{weekday:'long',day:'numeric',month:'long'});
   const st=streakOf(x=>doneOn(x),1);
-  $('#weekPill').textContent=(w<1?'البرنامج بيبلّش '+(state.start||defaultStart()):'الأسبوع '+w+(p?' · '+p.title:''))+(st?` · ${st} يوم ورا بعض`:'');
+  $('#weekPill').textContent=BASIC?(st?`${st} يوم ورا بعض`:'يلا نبلّش اليوم'):(w<1?'البرنامج بيبلّش '+(state.start||defaultStart()):'الأسبوع '+w+(p?' · '+p.title:''))+(st?` · ${st} يوم ورا بعض`:'');
   $('#ringTx').textContent=n+'/'+rows.length;
   $('#ringPr').style.strokeDashoffset=169.6*(1-n/rows.length);
   $('#today').innerHTML=rows.map(r=>`<li class="row ${r.on?'done':''} ${r.id===nextId?'next':''}" data-cat="${r.cat}">
@@ -841,20 +854,27 @@ function renderToday(){
 const vOn=(k,id)=>Number(((state.vlog||{})[k]||{})[id]||0);
 function autoDone(){
   const k=todayKey(),dd=state.daily[k]={...(state.daily[k]||{})};
-  const en=Math.max(vOn(k,'en1'),vOn(k,'en2'));
-  if(vOn(k,'de')>=4&&en>=4)dd.lang=true;
+  if(BASIC){
+    const want=state.courses.reduce((a,c)=>a+Math.max(1,Math.ceil(Number(c.perDay)||1)),0);
+    const got=state.courses.reduce((a,c)=>a+vOn(k,c.id),0);
+    if(want&&got>=want)dd.lang=true;
+  }else{
+    const en=Math.max(vOn(k,'en1'),vOn(k,'en2'));
+    if(vOn(k,'de')>=4&&en>=4)dd.lang=true;
+  }
   if(qOn(k)>=qGoal()&&hifzLeft()===0)dd.deen=true;
   if(pagesOn(k)>=goal())dd.read=true;
   if(minsOn(k,'code')>=150)dd.code=true;
 }
 
 /* ---------- tracks ---------- */
-const allTracks=()=>[...TRACKS,...state.courses.map(c=>({...c,custom:true}))];
+const allTracks=()=>[...(BASIC?[]:TRACKS),...state.courses.map(c=>({...c,custom:true}))];
 const hrs=m=>m>=60?(m/60).toFixed(m>=600?0:1)+' ساعة':Math.round(m)+' دقيقة';
 function renderTracks(){
   document.querySelectorAll('[data-tracks]').forEach(box=>{
     const cat=box.dataset.tracks;
-    box.innerHTML=allTracks().filter(t=>t.cat===cat).map(t=>{
+    if(BASIC&&cat!=='lang'){box.innerHTML='';return}
+    box.innerHTML=allTracks().filter(t=>BASIC||t.cat===cat).map(t=>{
       const c=state.counts[t.id]||0,left=t.total-c,pd=Math.max(.1,Number(t.perDay)||1),wks=Math.ceil(Math.ceil(left/pd)/6);
       const eta=left<=0?'خلص ✓':`باقي ${t.avgMin?hrs(left*t.avgMin):left+' فيديو'} · ${wks} أسبوع`;
       const meta=[t.src,t.avgMin?`متوسط الفيديو ${t.avgMin} د · المجموع ${hrs(t.total*t.avgMin)} · ${pd>=1?pd+' باليوم':'فيديو كل '+Math.round(1/pd)+' أيام'}`:'',t.tip||''].filter(Boolean).map(esc).join(' · ');
@@ -1166,6 +1186,8 @@ function renderBadges(){
    ['100 ساعة تركيز','بالمؤقّت',s.focus>=6000],
    ['زاد كامل','خلّص اختبار الأسبوع 12',!!state.zad.ex12],
   ];
+  const PERSONAL=['نص الألماني','Git جاهز','باك إند مبتدئ','زاد كامل','3 أجزاء'];
+  if(BASIC)for(let i=B.length-1;i>=0;i--)if(PERSONAL.includes(B[i][0]))B.splice(i,1);
   const got=B.filter(b=>b[2]),upNext=B.filter(b=>!b[2]).slice(0,3);
   $('#badges').innerHTML=(got.length?got.map(([t])=>`<span class="badge">★ ${t}</span>`).join(''):'<span class="muted">لسا ما أخدت شارات.</span>')
     +(upNext.length?`<span class="muted" style="width:100%;margin-top:6px">الجاية:</span>`+upNext.map(([t,d])=>`<span class="badge off">${t} <span>· ${d}</span></span>`).join(''):'');
@@ -1417,6 +1439,14 @@ function apply(d){
 }
 function loadLocal(){useLocal=true;try{const s=JSON.parse(localStorage.getItem('x5-study')||'null');if(s)apply(s)}catch(_){}renderAll();setStatus('محفوظ على هالجهاز');$('#backupBox').hidden=ONLINE;if(state.cal)$('#calOut').textContent='ضفت البرنامج للتقويم قبل هيك.'}
 
+if(BASIC){
+  $('#tab-code').hidden=true;
+  $('#tab-lang').lastChild.textContent='دراستي';
+  document.querySelector('[data-sub="deen:zad"]').hidden=true;
+  const ln=document.querySelector('#view-lang .sec-head .note');if(ln)ln.textContent='كل كورس بتضيفه بيطلع هون، وبرنامج اليوم';
+  const hn=document.querySelector('[data-subpanel="deen:hifz"] .sub-note');if(hn)hn.textContent='علّم الصفحات اللي حافظها من خريطة الحفظ تحت، وكل يوم بيطلعلك تثبيت وحفظ جديد ومراجعة.';
+  const ru=document.querySelector('.rules');if(ru)ru.closest('.card').hidden=true;
+}
 show(location.hash.slice(1));showSub('deen',SUB.deen);showSub('tools',SUB.tools);renderAll();
 if(!ONLINE){loadLocal()}
 else (async()=>{

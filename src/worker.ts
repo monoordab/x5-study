@@ -17,10 +17,8 @@
  *   - repeated failed sign-ins are slowed down per IP and per email
  */
 
-export interface Env {
-  DB: D1Database;
-  ASSETS: Fetcher;
-}
+import { Env, User, json, fail, COLORS, cleanName } from './http';
+import { groupsRoute, prepareAccountDeletion } from './groups';
 
 const COOKIE = 'x5_session';
 const SESSION_DAYS = 60;
@@ -36,13 +34,6 @@ const enc = new TextEncoder();
 const b64 = (buf: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const fromB64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
-function json(body: unknown, status = 200, headers: HeadersInit = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
-  });
-}
-const fail = (status: number, code: string, message: string) => json({ error: code, message }, status);
 
 async function sha256(text: string): Promise<string> {
   return b64(await crypto.subtle.digest('SHA-256', enc.encode(text)));
@@ -91,19 +82,21 @@ async function startSession(env: Env, userId: string): Promise<string> {
   return token;
 }
 
-async function currentUser(req: Request, env: Env): Promise<{ id: string; email: string; tokenHash: string } | null> {
+async function currentUser(req: Request, env: Env): Promise<User | null> {
   const token = readCookie(req, COOKIE);
   if (!token) return null;
   const tokenHash = await sha256(token);
   const row = await env.DB.prepare(
-    'SELECT u.id, u.email, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
-  ).bind(tokenHash).first<{ id: string; email: string; expires_at: number }>();
-  if (!row) return null;
+    `SELECT u.id, u.email, u.display_name, u.color, u.role, u.plan, u.disabled, s.expires_at
+       FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`
+  ).bind(tokenHash).first<{ id: string; email: string; display_name: string; color: string; role: string; plan: string; disabled: number; expires_at: number }>();
+  if (!row || row.disabled) return null;
   if (row.expires_at < Date.now()) {
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
     return null;
   }
-  return { id: row.id, email: row.email, tokenHash };
+  return { id: row.id, email: row.email, name: row.display_name, color: row.color,
+    role: row.role === 'superadmin' ? 'superadmin' : 'user', plan: row.plan, tokenHash };
 }
 
 // ---------- sign-in throttling ----------
@@ -133,9 +126,12 @@ async function recordFail(env: Env, keys: string[]): Promise<void> {
 // ---------- routes ----------
 
 async function signup(req: Request, env: Env): Promise<Response> {
-  const body = await readJson<{ email?: string; password?: string }>(req);
+  const body = await readJson<{ email?: string; password?: string; name?: string; color?: string }>(req);
   const email = String(body?.email || '').trim().toLowerCase();
   const password = String(body?.password || '');
+  const name = cleanName(body?.name);
+  const color = COLORS.includes(String(body?.color)) ? String(body?.color) : COLORS[Math.floor(Math.random() * COLORS.length)];
+  if (!name) return fail(400, 'bad_name', 'اكتب اسمك، بيبيّن لجماعتك.');
   if (!EMAIL_RE.test(email)) return fail(400, 'bad_email', 'الإيميل مو مزبوط.');
   if (password.length < 8 || password.length > 200) return fail(400, 'weak_password', 'كلمة المرور لازم تكون 8 أحرف على الأقل.');
   const exists = await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first();
@@ -143,10 +139,10 @@ async function signup(req: Request, env: Env): Promise<Response> {
 
   const id = crypto.randomUUID();
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  await env.DB.prepare('INSERT INTO users (id, email, pass_hash, pass_salt, pass_iter, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(id, email, await hashPassword(password, salt, PBKDF2_ITER), b64(salt), PBKDF2_ITER, Date.now()).run();
+  await env.DB.prepare('INSERT INTO users (id, email, pass_hash, pass_salt, pass_iter, created_at, display_name, color) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, email, await hashPassword(password, salt, PBKDF2_ITER), b64(salt), PBKDF2_ITER, Date.now(), name, color).run();
   const token = await startSession(env, id);
-  return json({ email }, 201, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
+  return json({ id, email, name, color, role: 'user', plan: 'basic' }, 201, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
 }
 
 async function login(req: Request, env: Env): Promise<Response> {
@@ -157,8 +153,8 @@ async function login(req: Request, env: Env): Promise<Response> {
   const keys: [string, number][] = [[`ip:${ip}`, MAX_FAILS_PER_IP], [`email:${email}`, MAX_FAILS_PER_EMAIL]];
   if (await tooManyFails(env, keys)) return fail(429, 'too_many_attempts', 'محاولات كتير غلط. استنى ربع ساعة وجرّب.');
 
-  const user = await env.DB.prepare('SELECT id, pass_hash, pass_salt, pass_iter FROM users WHERE email = ?').bind(email)
-    .first<{ id: string; pass_hash: string; pass_salt: string; pass_iter: number }>();
+  const user = await env.DB.prepare('SELECT id, pass_hash, pass_salt, pass_iter, disabled FROM users WHERE email = ?').bind(email)
+    .first<{ id: string; pass_hash: string; pass_salt: string; pass_iter: number; disabled: number }>();
   // hash even when the email is unknown, so the reply time does not reveal which emails exist
   const salt = user ? fromB64(user.pass_salt) : crypto.getRandomValues(new Uint8Array(16));
   const hash = await hashPassword(password, salt, user?.pass_iter || PBKDF2_ITER);
@@ -166,6 +162,7 @@ async function login(req: Request, env: Env): Promise<Response> {
     await recordFail(env, keys.map(k => k[0]));
     return fail(401, 'wrong_credentials', 'الإيميل أو كلمة المرور غلط.');
   }
+  if (user.disabled) return fail(403, 'disabled', 'هالحساب موقّف. تواصل مع صاحب التطبيق.');
   await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(`email:${email}`).run();
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(user.id, Date.now()).run();
   const token = await startSession(env, user.id);
@@ -178,7 +175,7 @@ async function logout(req: Request, env: Env): Promise<Response> {
   return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });
 }
 
-async function changePassword(req: Request, env: Env, user: { id: string; tokenHash: string }): Promise<Response> {
+async function changePassword(req: Request, env: Env, user: User): Promise<Response> {
   const body = await readJson<{ current?: string; next?: string }>(req);
   const next = String(body?.next || '');
   if (next.length < 8 || next.length > 200) return fail(400, 'weak_password', 'كلمة المرور الجديدة لازم تكون 8 أحرف على الأقل.');
@@ -222,6 +219,56 @@ async function putProgress(req: Request, env: Env, userId: string): Promise<Resp
   return json({ updated_at: now });
 }
 
+// ---------- profile, account deletion, owner tools ----------
+
+const profile = (u: User) => ({ id: u.id, email: u.email, name: u.name, color: u.color, role: u.role, plan: u.plan });
+
+async function updateMe(req: Request, env: Env, me: User): Promise<Response> {
+  // only name and colour can change here; role, plan and email are never taken from the request
+  const body = await readJson<{ name?: string; color?: string }>(req);
+  const name = body?.name === undefined ? me.name : cleanName(body.name);
+  if (!name) return fail(400, 'bad_name', 'الاسم لازم يكون بين حرف و 40 حرف.');
+  const color = body?.color === undefined ? me.color : String(body.color);
+  if (!COLORS.includes(color)) return fail(400, 'bad_color', 'اختار لون من الألوان المعروضة.');
+  await env.DB.prepare('UPDATE users SET display_name = ?, color = ? WHERE id = ?').bind(name, color, me.id).run();
+  return json(profile({ ...me, name, color }));
+}
+
+async function deleteMe(req: Request, env: Env, me: User): Promise<Response> {
+  const body = await readJson<{ password?: string }>(req);
+  const row = await env.DB.prepare('SELECT pass_hash, pass_salt, pass_iter FROM users WHERE id = ?').bind(me.id)
+    .first<{ pass_hash: string; pass_salt: string; pass_iter: number }>();
+  if (!row || !sameBytes(await hashPassword(String(body?.password || ''), fromB64(row.pass_salt), row.pass_iter), row.pass_hash))
+    return fail(401, 'wrong_credentials', 'كلمة المرور غلط.');
+  if (me.role === 'superadmin') return fail(403, 'forbidden', 'حساب صاحب التطبيق ما بينحذف من هون.');
+  const blocked = await prepareAccountDeletion(env, me.id);
+  if (blocked) return blocked;
+  await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(me.id).run();
+  return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });
+}
+
+async function adminUsers(env: Env): Promise<Response> {
+  const { results } = await env.DB.prepare(
+    'SELECT id, email, display_name AS name, role, plan, disabled, created_at FROM users ORDER BY created_at'
+  ).all();
+  return json({ users: results });
+}
+
+async function adminDisable(req: Request, env: Env, me: User, uid: string): Promise<Response> {
+  const off = !!(await readJson<{ disabled?: boolean }>(req))?.disabled;
+  const target = await env.DB.prepare('SELECT role FROM users WHERE id = ?').bind(uid).first<{ role: string }>();
+  if (!target) return fail(404, 'not_found', 'الحساب مو موجود.');
+  if (uid === me.id || target.role === 'superadmin') return fail(403, 'forbidden', 'ما فيك توقّف هالحساب.');
+  const stmts = [env.DB.prepare('UPDATE users SET disabled = ? WHERE id = ?').bind(off ? 1 : 0, uid)];
+  if (off) stmts.push(env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid));
+  stmts.push(env.DB.prepare('INSERT INTO audit (at, actor_id, group_id, action, target_id) VALUES (?, ?, NULL, ?, ?)')
+    .bind(Date.now(), me.id, off ? 'disable_user' : 'enable_user', uid));
+  await env.DB.batch(stmts);
+  return json({ ok: true });
+}
+
+const ADMIN_DISABLE = /^\/api\/admin\/users\/([0-9a-f-]{36})\/disable$/;
+
 // ---------- router ----------
 
 export default {
@@ -233,8 +280,6 @@ export default {
     if (req.method !== 'GET') {
       const origin = req.headers.get('origin');
       if (origin && origin !== url.origin) return fail(403, 'bad_origin', 'Request blocked.');
-      if (!(req.headers.get('content-type') || '').includes('application/json') && req.method !== 'POST')
-        return fail(415, 'json_only', 'JSON only.');
     }
 
     try {
@@ -245,7 +290,18 @@ export default {
 
       const user = await currentUser(req, env);
       if (!user) return fail(401, 'signed_out', 'مو مسجّل دخول.');
-      if (route === 'GET /api/me') return json({ email: user.email });
+      if (route === 'GET /api/me') return json(profile(user));
+      if (route === 'PATCH /api/me') return await updateMe(req, env, user);
+      if (route === 'DELETE /api/me') return await deleteMe(req, env, user);
+      if (url.pathname.startsWith('/api/admin/')) {
+        if (user.role !== 'superadmin') return fail(403, 'forbidden', 'ما عندك صلاحية لهالشي.');
+        if (route === 'GET /api/admin/users') return await adminUsers(env);
+        const m = url.pathname.match(ADMIN_DISABLE);
+        if (m && req.method === 'POST') return await adminDisable(req, env, user, m[1]);
+        return fail(404, 'not_found', 'Not found.');
+      }
+      const g = await groupsRoute(req, env, user, url.pathname);
+      if (g) return g;
       if (route === 'POST /api/password') return await changePassword(req, env, user);
       if (route === 'GET /api/progress') return await getProgress(env, user.id);
       if (route === 'PUT /api/progress') return await putProgress(req, env, user.id);

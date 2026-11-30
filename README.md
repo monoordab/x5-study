@@ -13,12 +13,19 @@ An installable study planner (PWA) for a daily routine of languages, backend pro
 | Database | Cloudflare D1 (SQLite) |
 | Auth | Email + password, PBKDF2-SHA256 hashing, HttpOnly session cookies, sign-in throttling |
 
+## Roles and permissions
+
+See [docs/permissions.md](docs/permissions.md). Every rule is enforced by the server and covered by
+`scripts/test_permissions.mjs` (run it against `npx wrangler dev`).
+
 ## Layout
 
 ```
 app/x5-study.html     the app page (also published as a claude.ai artifact)
 public/               what gets served: built index.html, sync.js, sw.js, manifest, icons
-src/worker.ts         the API (/api/*)
+src/worker.ts         the API (/api/*): accounts, sessions, progress, owner tools
+src/groups.ts         groups, invites, members, roles — can() is the permission table
+public/groups.js      the "جماعتي" screen
 migrations/           D1 schema
 scripts/build.py      builds public/index.html from app/x5-study.html
 scripts/make_icons.py draws the icons

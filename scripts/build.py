@@ -20,8 +20,9 @@ head = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>X5 Plan</title>
 <meta name="description" content="برنامج الدراسة اليومي: لغات، برمجة، ديني، وقراءة">
-<meta name="theme-color" content="#0F1330">
+<meta name="theme-color" content="#080B1F">
 <link rel="manifest" href="manifest.webmanifest">
+<script>window.X5_DEFAULT_PLAN='basic'</script>
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -33,6 +34,7 @@ head = """<!doctype html>
 
 tail = """
 <script src="sync.js"></script>
+<script src="groups.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

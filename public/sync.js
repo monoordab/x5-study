@@ -1,21 +1,27 @@
-/* X5 Study — account + sync layer for the installable app.
+/* X5 Plan — account + sync layer for the installable app.
  *
  * The app keeps its whole state in localStorage['x5-study'] and works fully offline.
  * This file adds an optional account: when signed in, every save is pushed to /api/progress,
  * and newer copies from other devices are pulled on start, on focus and when back online.
  * Conflicts (both sides changed) are shown to the user to decide.
+ * It also keeps the profile (name, colour) and which plan this account uses ('x5' = the owner's own program).
+ * Other scripts (groups.js) use window.X5Account and the 'x5-account' event.
  */
 (function () {
   const KEY = 'x5-study';
   const META = 'x5-sync';
+  const PLAN_KEY = 'x5-plan';
   const PUSH_DELAY = 2000;
+  const COLORS = ['#FF6B4A', '#4FD1A5', '#8C96FF', '#FFC857', '#FF8FAB', '#5CC8FF', '#B98CFF', '#EEF0FF'];
 
   // ---------- local meta ----------
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   let meta = read(META, { email: '', base: 0, dirty: false });
   const nativeSet = Storage.prototype.setItem;
-  const saveMeta = () => { try { nativeSet.call(localStorage, META, JSON.stringify(meta)); } catch {} };
+  const saveMeta = () => { try { nativeSet.call(localStorage, META, JSON.stringify(meta)); } catch {} announce(); };
   let applying = false, pushTimer = null, busy = false, state = 'idle', conflict = null;
+
+  function announce() { window.dispatchEvent(new CustomEvent('x5-account', { detail: { ...meta } })); }
 
   // every time the app saves, remember there is something to upload
   Storage.prototype.setItem = function (k, v) {
@@ -45,6 +51,23 @@
     try { nativeSet.call(localStorage, KEY, JSON.stringify(data)); } finally { applying = false; }
     meta.base = updatedAt; meta.dirty = false; saveMeta();
     location.reload();
+  }
+
+  // the server decides the plan; switching it needs a reload so the page rebuilds its lists
+  function setPlan(plan) {
+    let cur = null; try { cur = localStorage.getItem(PLAN_KEY); } catch {}
+    if (plan && plan !== cur) { try { nativeSet.call(localStorage, PLAN_KEY, plan); } catch {} return true; }
+    return false;
+  }
+
+  async function refreshMe() {
+    const r = await api('GET', 'me');
+    if (r.status === 401) { signedOut(); return false; }
+    if (!r.ok) return false;
+    Object.assign(meta, { id: r.data.id, email: r.data.email, name: r.data.name, color: r.data.color, role: r.data.role });
+    saveMeta();
+    if (setPlan(r.data.plan)) { location.reload(); return 'reload'; }
+    return true;
   }
 
   // ---------- push / pull ----------
@@ -82,10 +105,19 @@
     } catch { setState('offline'); }
   }
 
-  function signedOut() { meta = { email: '', base: 0, dirty: meta.dirty }; saveMeta(); setState('idle'); render(); }
+  // the local copy stays on the device for offline use, tagged with whose it is
+  function signedOut() { meta = { email: '', base: 0, dirty: meta.dirty, owner: meta.owner || meta.id || '' }; saveMeta(); setState('idle'); render(); }
 
   // after sign-in / sign-up: decide which copy wins
   async function firstSync(isNew) {
+    const prevOwner = meta.owner;
+    if ((await refreshMe()) === 'reload') return;
+    // progress left on this device by a different account is never uploaded to this one
+    if (prevOwner && prevOwner !== meta.id) {
+      try { localStorage.removeItem(KEY); } catch {}
+      meta.dirty = false;
+    }
+    meta.owner = meta.id; saveMeta();
     const local = localData();
     const r = await api('GET', 'progress');
     const remote = r.ok ? r.data : { data: null, updated_at: 0 };
@@ -96,19 +128,28 @@
 
   // ---------- UI ----------
   const css = `
-  .x5acct{border:0;background:var(--surface);box-shadow:0 0 0 1px var(--line);color:var(--ink);border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:7px;font-size:.84rem;font-weight:500;white-space:nowrap}
-  .x5acct i{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
-  .x5acct[data-s="synced"] i{background:var(--ok)} .x5acct[data-s="saving"] i,.x5acct[data-s="pending"] i{background:var(--accent)}
+  .x5acct{border:0;background:var(--surface);box-shadow:0 0 0 1px var(--line);color:var(--ink);border-radius:999px;padding:5px 12px 5px 6px;display:flex;align-items:center;gap:8px;font-size:.84rem;font-weight:500;white-space:nowrap}
+  .x5acct .av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:700;color:#0B0E24}
+  .x5acct i{width:7px;height:7px;border-radius:50%;background:var(--faint);display:inline-block}
+  .x5acct[data-s="synced"] i{background:var(--done)} .x5acct[data-s="saving"] i,.x5acct[data-s="pending"] i{background:var(--accent)}
   .x5acct[data-s="conflict"] i,.x5acct[data-s="error"] i{background:var(--warn)}
-  .x5dlg{border:0;border-radius:16px;padding:0;width:min(420px,calc(100vw - 32px));background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.25)}
-  .x5dlg::backdrop{background:rgb(10 12 20/.45)}
+  .x5dlg{border:0;border-radius:18px;padding:0;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 24px 60px rgb(0 0 0/.45)}
+  .x5dlg::backdrop{background:rgb(5 7 20/.6)}
   .x5dlg form,.x5dlg .pane{display:flex;flex-direction:column;gap:12px;padding:22px}
   .x5dlg h2{font-size:1.15rem;margin:0}
+  .x5dlg h3{font-size:.95rem;margin:6px 0 0}
   .x5dlg label{display:flex;flex-direction:column;gap:5px;font-size:.82rem;color:var(--muted)}
   .x5dlg .err{color:var(--warn);font-size:.85rem;min-height:1.2em}
   .x5dlg .row2{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center}
-  .x5dlg .lnk{border:0;background:none;color:var(--accent);padding:0;font-size:.85rem}
+  .x5dlg .lnk{border:0;background:none;color:var(--accent-ink);padding:0;font-size:.85rem}
   .x5dlg .muted{color:var(--muted);font-size:.85rem;line-height:1.7}
+  .x5dlg hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+  .x5sw{display:flex;gap:8px;flex-wrap:wrap}
+  .x5sw label{flex-direction:row}
+  .x5sw input{position:absolute;opacity:0;pointer-events:none}
+  .x5sw span{width:30px;height:30px;border-radius:50%;display:block;box-shadow:0 0 0 2px var(--surface),0 0 0 3px transparent;cursor:pointer}
+  .x5sw input:checked+span{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+  .x5sw input:focus-visible+span{outline:2px solid var(--accent);outline-offset:4px}
   .x5bar{position:fixed;inset:auto 0 0 0;z-index:20;background:var(--ink);color:var(--bg);padding:12px max(16px,env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:.9rem}
   .x5bar button{border:0;border-radius:8px;padding:6px 12px;font-weight:600}
   `;
@@ -122,12 +163,19 @@
   const dlg = document.createElement('dialog'); dlg.className = 'x5dlg'; document.body.appendChild(dlg);
   const bar = document.createElement('div'); bar.className = 'x5bar'; bar.hidden = true; document.body.appendChild(bar);
 
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const initial = n => esc((String(n || '?').trim()[0] || '?').toUpperCase());
+  const swatches = (sel, name = 'color') => `<div class="x5sw" role="radiogroup" aria-label="لونك">${COLORS.map((c, i) =>
+    `<label><input type="radio" name="${name}" value="${c}" ${c === sel || (!sel && i === 0) ? 'checked' : ''} aria-label="لون ${i + 1}"><span style="background:${c}"></span></label>`).join('')}</div>`;
+
   const LABEL = { idle: 'سجّل دخول', pending: 'بانتظار الرفع', saving: 'عم يرفع…', synced: 'متزامن', offline: 'بدون انترنت', error: 'ما زبط الرفع', conflict: 'في نسختين' };
   function setState(s) { state = s; render(); }
   function render() {
     btn.dataset.s = meta.email ? state : 'idle';
-    btn.innerHTML = `<i></i>${meta.email ? LABEL[state] || 'حسابي' : 'سجّل دخول'}`;
-    btn.title = meta.email || 'سجّل دخول لتتزامن بياناتك بين أجهزتك';
+    btn.innerHTML = meta.email
+      ? `<span class="av" style="background:${esc(meta.color || '#8C96FF')}">${initial(meta.name)}</span><i></i>${LABEL[state] || 'حسابي'}`
+      : `<i></i>سجّل دخول`;
+    btn.title = meta.email ? (meta.name || meta.email) : 'سجّل دخول لتتزامن بياناتك وتدخل مجموعاتك';
     bar.hidden = state !== 'conflict' || dlg.open;
     if (!bar.hidden) bar.innerHTML = `<span>تقدمك على هالجهاز مختلف عن اللي بحسابك.</span><button data-x="remote" style="background:var(--accent);color:var(--on-accent)">خذ نسخة الحساب</button><button data-x="local" style="background:var(--surface);color:var(--ink)">ارفع نسخة هالجهاز</button>`;
   }
@@ -138,31 +186,38 @@
     if (which === 'local') { meta.base = conflict.updated_at; conflict = null; push(true); closeDialog(); }
   }
 
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let afterLogin = null; // set by groups.js (e.g. join an invite once signed in)
   function closeDialog() { if (dlg.open) dlg.close(); render(); }
 
-  function openDialog(view) {
+  function openDialog(view, note) {
     const close = `<button type="button" class="lnk" data-close>إغلاق</button>`;
+    const noteHtml = note ? `<p class="muted" style="color:var(--ink)">${esc(note)}</p>` : '';
     if (view === 'login' || view === 'signup') {
       const isUp = view === 'signup';
       dlg.innerHTML = `<form data-form="${view}" novalidate>
-        <h2>${isUp ? 'حساب جديد' : 'تسجيل الدخول'}</h2>
-        <p class="muted">${isUp ? 'تقدمك الموجود على هالجهاز رح ينرفع لحسابك.' : 'سجّل دخول لتتزامن بياناتك بين الكمبيوتر والموبايل. التطبيق بيشتغل بدون حساب كمان.'}</p>
+        <h2>${isUp ? 'حساب جديد' : 'تسجيل الدخول'}</h2>${noteHtml}
+        ${isUp ? `<label>اسمك (بيبيّن لجماعتك)<input class="field" name="name" maxlength="40" autocomplete="nickname" required></label>
+        <div><span class="muted">لونك</span>${swatches(null)}</div>` : ''}
         <label>الإيميل<input class="field" name="email" type="email" autocomplete="email" required dir="ltr"></label>
         <label>كلمة المرور${isUp ? ' (8 أحرف على الأقل)' : ''}<input class="field" name="password" type="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" minlength="8" required dir="ltr"></label>
         <span class="err" data-err></span>
         <button class="btn" type="submit">${isUp ? 'اعمل الحساب' : 'دخول'}</button>
         <div class="row2"><button type="button" class="lnk" data-xgo="${isUp ? 'login' : 'signup'}">${isUp ? 'عندي حساب' : 'ما عندي حساب'}</button>${close}</div>
+        ${isUp ? '<p class="muted">برنامجك الشخصي بيبلّش فاضي وخاص فيك. ما حدا بيشوف تقدمك.</p>' : ''}
       </form>`;
     } else if (view === 'account') {
-      dlg.innerHTML = `<div class="pane">
+      dlg.innerHTML = `<form data-form="profile" novalidate>
         <h2>حسابي</h2>
         <p class="muted" dir="ltr" style="text-align:right">${esc(meta.email)}</p>
-        <p class="muted">الحالة: ${LABEL[state] || '—'}</p>
+        <label>اسمك<input class="field" name="name" maxlength="40" value="${esc(meta.name)}" required></label>
+        <div><span class="muted">لونك</span>${swatches(meta.color)}</div>
+        <span class="err" data-err></span>
+        <button class="btn" type="submit">احفظ</button>
+        <hr>
+        <p class="muted">المزامنة: ${LABEL[state] || '—'}</p>
         <div class="row2"><button class="btn ghost" type="button" data-act="sync">زامن هلق</button><button class="btn ghost" type="button" data-xgo="password">غيّر كلمة المرور</button></div>
-        <div class="row2"><button type="button" class="lnk" data-act="logout" style="color:var(--warn)">تسجيل خروج</button>${close}</div>
-        <p class="muted">لما تسجّل خروج، تقدمك بيضل على هالجهاز وبحسابك.</p>
-      </div>`;
+        <div class="row2"><button type="button" class="lnk" data-act="logout" style="color:var(--warn)">تسجيل خروج</button><button type="button" class="lnk" data-xgo="delete" style="color:var(--muted)">احذف حسابي</button>${close}</div>
+      </form>`;
     } else if (view === 'password') {
       dlg.innerHTML = `<form data-form="password" novalidate>
         <h2>غيّر كلمة المرور</h2>
@@ -171,7 +226,16 @@
         <span class="err" data-err></span>
         <button class="btn" type="submit">احفظ</button>
         <p class="muted">بعد التغيير، باقي أجهزتك بتطلع من الحساب.</p>
-        <div class="row2"><span></span>${close}</div>
+        <div class="row2"><button type="button" class="lnk" data-xgo="account">رجوع</button>${close}</div>
+      </form>`;
+    } else if (view === 'delete') {
+      dlg.innerHTML = `<form data-form="delete" novalidate>
+        <h2>حذف الحساب</h2>
+        <p class="muted">رح ينحذف حسابك وتقدمك المحفوظ بالسيرفر، وبتطلع من كل مجموعاتك. ما في رجعة. المجموعات اللي إنت مالكها وفيها ناس، لازم تسلّمها لحدا أول.</p>
+        <label>اكتب كلمة المرور للتأكيد<input class="field" name="password" type="password" autocomplete="current-password" required dir="ltr"></label>
+        <span class="err" data-err></span>
+        <button class="btn" type="submit" style="background:var(--warn);color:#0B0E24">احذف حسابي نهائياً</button>
+        <div class="row2"><button type="button" class="lnk" data-xgo="account">رجوع</button>${close}</div>
       </form>`;
     } else if (view === 'choose') {
       dlg.innerHTML = `<div class="pane">
@@ -182,7 +246,7 @@
       </div>`;
     }
     if (!dlg.open) dlg.showModal();
-    const f = dlg.querySelector('input'); if (f) f.focus();
+    const f = dlg.querySelector('input:not([type=radio])'); if (f) f.focus();
     bar.hidden = true;
   }
 
@@ -191,7 +255,7 @@
     if ('close' in t.dataset) return closeDialog();
     if (t.dataset.xgo) return openDialog(t.dataset.xgo);
     if (t.dataset.pick) return resolveConflict(t.dataset.pick);
-    if (t.dataset.act === 'sync') { await pull(); if (meta.dirty) await push(); return openDialog('account'); }
+    if (t.dataset.act === 'sync') { await refreshMe(); await pull(); if (meta.dirty) await push(); return openDialog('account'); }
     if (t.dataset.act === 'logout') {
       t.disabled = true;
       if (meta.dirty) await push();
@@ -204,21 +268,36 @@
     e.preventDefault();
     const form = e.target, kind = form.dataset.form, err = form.querySelector('[data-err]'), sub = form.querySelector('[type=submit]');
     const v = Object.fromEntries(new FormData(form));
-    if (kind !== 'password' && !/^\S+@\S+\.\S+$/.test(v.email || '')) return (err.textContent = 'اكتب إيميل صحيح.');
+    if ((kind === 'login' || kind === 'signup') && !/^\S+@\S+\.\S+$/.test(v.email || '')) return (err.textContent = 'اكتب إيميل صحيح.');
+    if ((kind === 'signup' || kind === 'profile') && !String(v.name || '').trim()) return (err.textContent = 'اكتب اسمك.');
     if ((kind === 'signup' && (v.password || '').length < 8) || (kind === 'password' && (v.next || '').length < 8))
       return (err.textContent = 'كلمة المرور لازم تكون 8 أحرف على الأقل.');
     if (!navigator.onLine) return (err.textContent = 'لازم تكون متصل بالانترنت.');
     sub.disabled = true; err.textContent = '';
     try {
-      const r = kind === 'password' ? await api('POST', 'password', v) : await api('POST', kind, { email: v.email, password: v.password });
+      let r;
+      if (kind === 'password') r = await api('POST', 'password', v);
+      else if (kind === 'profile') r = await api('PATCH', 'me', { name: v.name, color: v.color });
+      else if (kind === 'delete') r = await api('DELETE', 'me', { password: v.password });
+      else r = await api('POST', kind, kind === 'signup' ? { email: v.email, password: v.password, name: v.name, color: v.color } : { email: v.email, password: v.password });
       if (!r.ok) { err.textContent = r.data.message || 'ما زبط، جرّب كمان مرة.'; return; }
-      if (kind === 'password') { err.style.color = 'var(--ok)'; err.textContent = 'تغيّرت كلمة المرور.'; form.reset(); return; }
+      if (kind === 'password') { err.style.color = 'var(--done)'; err.textContent = 'تغيّرت كلمة المرور.'; form.reset(); return; }
+      if (kind === 'profile') { Object.assign(meta, { name: r.data.name, color: r.data.color }); saveMeta(); render(); err.style.color = 'var(--done)'; err.textContent = 'انحفظ.'; return; }
+      if (kind === 'delete') { signedOut(); closeDialog(); return; }
       meta.email = r.data.email; meta.base = 0; saveMeta(); setState('saving');
       await firstSync(kind === 'signup');
+      if (afterLogin) { const fn = afterLogin; afterLogin = null; fn(); }
     } catch { err.textContent = 'ما في اتصال بالسيرفر.'; }
     finally { sub.disabled = false; }
   });
   dlg.addEventListener('close', render);
+
+  // ---------- for other scripts ----------
+  window.X5Account = {
+    get me() { return { ...meta }; },
+    api,
+    signIn(note, then) { afterLogin = then || null; openDialog('signup', note); },
+  };
 
   // ---------- lifecycle ----------
   window.addEventListener('online', () => { pull(); });
@@ -226,5 +305,5 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(); else if (meta.dirty && meta.email) push(); });
 
   render();
-  if (meta.email) pull();
+  if (meta.email) refreshMe().then(ok => { if (ok === true) pull(); });
 })();
