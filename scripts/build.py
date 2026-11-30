@@ -18,14 +18,14 @@ head = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>X5 Study</title>
+<title>X5 Plan</title>
 <meta name="description" content="برنامج الدراسة اليومي: لغات، برمجة، ديني، وقراءة">
-<meta name="theme-color" content="#161a24">
+<meta name="theme-color" content="#0F1330">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="X5 Study">
+<meta name="apple-mobile-web-app-title" content="X5 Plan">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}</style>
 </head>
 <body>
