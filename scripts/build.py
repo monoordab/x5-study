@@ -35,6 +35,7 @@ head = """<!doctype html>
 tail = """
 <script src="sync.js"></script>
 <script src="groups.js"></script>
+<script src="outings.js"></script>
 <script src="admin.js"></script>
 <script>
 if ('serviceWorker' in navigator) {

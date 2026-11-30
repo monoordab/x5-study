@@ -19,6 +19,7 @@
 
 import { Env, User, json, fail, COLORS, cleanName } from './http';
 import { groupsRoute, prepareAccountDeletion } from './groups';
+import { outingsRoute } from './outings';
 
 const COOKIE = 'x5_session';
 const SESSION_DAYS = 60;
@@ -332,6 +333,8 @@ export default {
       }
       const g = await groupsRoute(req, env, user, url.pathname);
       if (g) return g;
+      const o = await outingsRoute(req, env, user, url.pathname);
+      if (o) return o;
       if (route === 'POST /api/password') return await changePassword(req, env, user);
       if (route === 'GET /api/progress') return await getProgress(env, user.id);
       if (route === 'PUT /api/progress') return await putProgress(req, env, user.id);

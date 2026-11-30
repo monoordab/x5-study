@@ -4,7 +4,7 @@
  */
 import { Env, User, json, fail, readJson, cleanName, randomCode } from './http';
 
-type GroupRole = 'owner' | 'admin' | 'member';
+export type GroupRole = 'owner' | 'admin' | 'member';
 type Action =
   | 'view' | 'rename' | 'invite' | 'view_audit' | 'delete_group' | 'set_role' | 'transfer'
   | 'remove_member' | 'remove_admin';
@@ -29,13 +29,13 @@ export function can(role: GroupRole | null, action: Action): boolean {
   }
 }
 
-async function myRole(env: Env, groupId: string, userId: string): Promise<GroupRole | null> {
+export async function myRole(env: Env, groupId: string, userId: string): Promise<GroupRole | null> {
   const r = await env.DB.prepare('SELECT role FROM group_members WHERE group_id = ? AND user_id = ?')
     .bind(groupId, userId).first<{ role: GroupRole }>();
   return r?.role ?? null;
 }
 
-async function log(env: Env, actor: string | null, groupId: string | null, action: string, target?: string | null, detail?: string) {
+export async function log(env: Env, actor: string | null, groupId: string | null, action: string, target?: string | null, detail?: string) {
   await env.DB.prepare('INSERT INTO audit (at, actor_id, group_id, action, target_id, detail) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(Date.now(), actor, groupId, action, target ?? null, detail ?? null).run();
 }

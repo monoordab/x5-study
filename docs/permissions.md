@@ -51,6 +51,27 @@ The app still works on that device offline, and what was done is uploaded after 
 | Leave the group | yes | yes | after handing ownership | — |
 | See the group's activity log | no | yes | yes | no |
 
+## لمّات (group plans)
+
+Only members of the group can see a plan or act on it; anyone else gets "not found".
+
+| Action | any member | organiser (who started it) | group admin / owner |
+|---|:-:|:-:|:-:|
+| Start a plan | yes | — | yes |
+| Vote (planning only), say coming / maybe / not, comment | yes | yes | yes |
+| Suggest a place or time (planning only) | yes | yes | yes |
+| Remove an option | only one they added | yes | yes |
+| Add an item to bring | yes | yes | yes |
+| Take an item | for themselves only | + free anyone's | + free anyone's |
+| Remove an item | only one they added | yes | yes |
+| Record a payment | always as "I paid" (no paying in someone else's name) | yes | yes |
+| Remove a payment | only their own | yes | yes |
+| Delete a comment | only their own | only their own | yes |
+| Rename, set place and time, cancel, reopen, delete the plan | no | yes | yes |
+
+Costs are split equally between those who said they're coming and those who paid; the app only does the sums,
+no money moves.
+
 ## Accounts
 
 | Action | Who |

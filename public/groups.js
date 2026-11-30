@@ -172,6 +172,10 @@
       <div class="row2" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="golink" data-g="back">→ مجموعاتي</button><span class="g-role ${my}">إنت ${ROLE[my]}</span></div>
       <div class="sec">
         <div class="sec-head"><h2>${esc(d.group.name)}</h2><span class="note num">${d.members.length} عضو</span></div>
+      </div>
+      <div class="sec" id="g-outings" data-gid="${d.group.id}"></div>
+      <div class="sec">
+        <div class="sec-head"><h2>الأعضاء</h2></div>
         ${can(my, 'rename') ? `<details><summary>غيّر الاسم</summary><form class="g-form" data-gform="rename" style="margin-top:8px"><input class="field" name="name" maxlength="40" value="${esc(d.group.name)}" required><button class="btn ghost" type="submit">احفظ</button></form></details>` : ''}
         <div class="list">${d.members.map(memberRow).join('')}</div>
       </div>
@@ -183,8 +187,9 @@
           : armBtn('leave', 'اطلع من المجموعة', 'متأكد؟ اكبس كمان مرة', true)}
       </div>
       <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
+    window.dispatchEvent(new CustomEvent('x5-group-detail', { detail: { id: d.group.id, name: d.group.name, role: my } }));
   }
-  const ACTION = { create: 'عمل المجموعة', join: 'انضم', leave: 'طلع', remove: 'شال', set_role: 'غيّر دور', transfer: 'سلّم الملكية لـ', rename: 'غيّر الاسم لـ', invite_create: 'عمل رابط دعوة', invite_revoke: 'ألغى رابط دعوة', delete_group: 'حذف المجموعة' };
+  const ACTION = { create: 'عمل المجموعة', join: 'انضم', leave: 'طلع', remove: 'شال', set_role: 'غيّر دور', transfer: 'سلّم الملكية لـ', rename: 'غيّر الاسم لـ', invite_create: 'عمل رابط دعوة', invite_revoke: 'ألغى رابط دعوة', delete_group: 'حذف المجموعة', outing_create: 'عمل لمّة', outing_confirm: 'ثبّت لمّة', outing_cancel: 'ألغى لمّة', outing_reopen: 'رجّع لمّة للتصويت', outing_delete: 'حذف لمّة' };
   const armBtn = (key, label, sure, danger) => `<button class="mini ${danger ? 'weak g-danger' : ''}" data-g="arm" data-key="${esc(key)}">${armed === key ? sure : label}</button>`;
 
   // ---------- actions ----------
@@ -242,7 +247,7 @@
 
   // keep the member list fresh while the group is open
   setInterval(async () => {
-    if (view.hidden || !current || !detail || document.visibilityState !== 'visible' || armed) return;
+    if (view.hidden || !current || !detail || document.visibilityState !== 'visible' || armed || view.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     await loadDetail(current); if (current && !armed) renderDetail();
   }, 20000);
 
