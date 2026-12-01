@@ -163,6 +163,8 @@
   btn.className = 'x5acct'; btn.type = 'button';
   btn.addEventListener('click', () => openDialog(meta.email ? 'account' : 'login'));
   (document.querySelector('header') || document.body).appendChild(btn);
+  const tile = document.querySelector('#moreAccount');
+  if (tile) { tile.hidden = false; tile.addEventListener('click', () => btn.click()); }
 
   const dlg = document.createElement('dialog'); dlg.className = 'x5dlg'; document.body.appendChild(dlg);
   const bar = document.createElement('div'); bar.className = 'x5bar'; bar.hidden = true; document.body.appendChild(bar);

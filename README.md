@@ -25,7 +25,7 @@ app/x5-study.html     the app page (also published as a claude.ai artifact)
 public/               what gets served: built index.html, sync.js, sw.js, manifest, icons
 src/worker.ts         the API (/api/*): accounts, sessions, progress, owner tools
 src/groups.ts         groups, invites, members, roles — can() is the permission table
-public/groups.js      the "جماعتي" screen
+public/groups.js      the "DBN" (groups) screen
 migrations/           D1 schema
 scripts/build.py      builds public/index.html from app/x5-study.html
 scripts/make_icons.py draws the icons

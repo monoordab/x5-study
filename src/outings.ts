@@ -67,6 +67,31 @@ async function create(req: Request, env: Env, me: User, gid: string) {
   return json({ id }, 201);
 }
 
+/**
+ * The one plan to show on the Today screen: across all my groups, the soonest confirmed one that hasn't passed,
+ * otherwise the most recently active one still being planned. Plans I said "no" to are left out.
+ * Joining group_members on my id is what keeps other groups' plans invisible.
+ */
+async function upcoming(env: Env, me: User) {
+  const now = Date.now();
+  const outing = await env.DB.prepare(
+    `SELECT o.id, o.group_id, g.name AS group_name, o.title, o.status, t.at AS time_at, t.label AS time_label,
+            (SELECT COUNT(*) FROM outing_rsvp x WHERE x.outing_id = o.id AND x.status = 'going') AS going,
+            r.status AS mine
+       FROM outings o
+       JOIN group_members m ON m.group_id = o.group_id AND m.user_id = ?1
+       JOIN groups g ON g.id = o.group_id
+       LEFT JOIN outing_options t ON t.id = o.time_id
+       LEFT JOIN outing_rsvp r ON r.outing_id = o.id AND r.user_id = ?1
+      WHERE COALESCE(r.status, '') <> 'no'
+        AND ((o.status = 'confirmed' AND (t.at >= ?2 OR (t.at IS NULL AND o.updated_at >= ?3)))
+          OR (o.status = 'planning' AND o.updated_at >= ?4))
+      ORDER BY (o.status = 'confirmed' AND t.at IS NOT NULL) DESC, t.at ASC, o.updated_at DESC
+      LIMIT 1`
+  ).bind(me.id, now - 6 * 3600e3, now - 7 * 864e5, now - 30 * 864e5).first();
+  return json({ outing: outing ?? null });
+}
+
 // ---------- detail ----------
 
 async function detail(env: Env, me: User, oid: string) {
@@ -260,6 +285,7 @@ async function removeComment(env: Env, me: User, oid: string, id: string) {
 const ID = '([0-9a-f-]{36})';
 type H = (req: Request, env: Env, me: User, m: RegExpMatchArray) => Promise<Response>;
 const routes: [string, RegExp, H][] = [
+  ['GET', /^\/api\/outings\/next$/, (r, e, me) => upcoming(e, me)],
   ['GET', new RegExp(`^/api/groups/${ID}/outings$`), (r, e, me, m) => list(e, me, m[1])],
   ['POST', new RegExp(`^/api/groups/${ID}/outings$`), (r, e, me, m) => create(r, e, me, m[1])],
   ['GET', new RegExp(`^/api/outings/${ID}$`), (r, e, me, m) => detail(e, me, m[1])],

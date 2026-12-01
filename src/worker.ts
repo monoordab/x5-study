@@ -20,6 +20,7 @@
 import { Env, User, json, fail, COLORS, cleanName } from './http';
 import { groupsRoute, prepareAccountDeletion } from './groups';
 import { outingsRoute } from './outings';
+import { boardRoute } from './board';
 
 const COOKIE = 'x5_session';
 const SESSION_DAYS = 60;
@@ -335,6 +336,8 @@ export default {
       if (g) return g;
       const o = await outingsRoute(req, env, user, url.pathname);
       if (o) return o;
+      const b = await boardRoute(req, env, user, url);
+      if (b) return b;
       if (route === 'POST /api/password') return await changePassword(req, env, user);
       if (route === 'GET /api/progress') return await getProgress(env, user.id);
       if (route === 'PUT /api/progress') return await putProgress(req, env, user.id);

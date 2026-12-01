@@ -48,12 +48,15 @@ src/worker.ts          API entry: accounts, sessions, progress sync, owner tools
 src/http.ts            shared helpers + User type + colour list
 src/groups.ts          groups, invites, members, roles — can() is the permission table
 src/outings.ts         لمّات — canManage() decides organiser powers
-migrations/0001..0004  D1 schema (apply in order)
+migrations/0001..0005  D1 schema (apply in order)
 docs/permissions.md    every rule, for people; keep in sync with the code
 scripts/build.py       app/x5-study.html → public/index.html (+ PWA head, X5_DEFAULT_PLAN='basic', script tags)
+src/board.ts           opt-in group ranking; stats() computes totals from synced progress
+public/board.js        the "الترتيب" block inside a group
+scripts/test_board.mjs  21 checks for the ranking (LOCAL dev server only)
 scripts/make_icons.py  draws the PNG icons
 scripts/test_permissions.mjs  72 checks: accounts, approval, groups, invites (LOCAL dev server only)
-scripts/test_outings.mjs      38 checks for لمّات (LOCAL dev server only)
+scripts/test_outings.mjs      44 checks for لمّات (LOCAL dev server only)
 ```
 
 ## How to change, test, ship
@@ -62,7 +65,7 @@ scripts/test_outings.mjs      38 checks for لمّات (LOCAL dev server only)
 python scripts/build.py                                   # after editing app/x5-study.html
 npx wrangler d1 migrations apply x5-study --local          # after adding a migration
 npx wrangler dev --port 8787                               # http://127.0.0.1:8787
-node scripts/test_permissions.mjs && node scripts/test_outings.mjs
+node scripts/test_permissions.mjs && node scripts/test_outings.mjs && node scripts/test_board.mjs
 npx wrangler d1 migrations apply x5-study --remote         # only when migrations/ changed
 npx wrangler deploy
 git add -A && git commit && git push
@@ -97,11 +100,17 @@ Rules that bite:
 - Members never see each other's emails or personal progress.
 - On a shared device, local progress from a different account is cleared before syncing (`meta.owner` in sync.js).
 
+## Navigation (page + public/*.js)
+
+- Every screen is a `.view`; `SEC_OF` in the page maps it to one of the five sections. Move between screens with
+  `window.X5Nav.go(name)`; listen for the `x5-view` event to render. `X5Nav.action(view, {label, run})` sets the main
+  button for views the page doesn't own. The DBN tab and the account/admin tiles stay hidden without the PWA scripts.
+
 ## Design
 
 - Identity "Night · Ink": near-black ground `#010309`, surfaces in even steps
   (`#091018` card → `#171D26` raised → `#272E38` sunk → `#464E58` line), coral `#FF6542` for actions,
-  mint `#3EE0A6` for anything done. Light variant follows the system setting.
+  mint `#3EE0A6` for anything done. Light variant follows the system setting (its coral is darker, `#C23A1F`, for contrast).
 - Fonts: Rubik (everything), Amiri (Quran/adhkar). Logo: coral disc with a dark "X5".
 - Tokens live at the top of `app/x5-study.html`; `public/*.js` reuse them (`var(--accent)` etc.).
 
@@ -113,13 +122,21 @@ Rules that bite:
 - 2026-11-30 Groups with roles, invite links, per-account plans; contrast pass.
 - 2026-11-30 Owner approval for new accounts; single-use invites; "الإدارة" tab.
 - 2026-12-01 "Ink" palette; **لمّات** (outings) with votes, RSVP, items, costs, chat.
+- 2026-12-01 New layout from the approved mock-up (`https://claude.ai/artifact/WqLM1FwJzUhMAdeW1QHe5C`): 5 sections
+  (اليوم، دراستي، ديني، **DBN** = groups, المزيد), bottom bar / desktop side bar, Today grouped هلق/الباقي/خلص,
+  "new task" bottom sheet with priority, next-لمّة card (`GET /api/outings/next`). Tests 72 + 44 pass locally.
+- 2026-12-01 "ملخّصي" tab under اليوم (streaks, 7-day chart, totals vs the week before) and the opt-in ranking in
+  each DBN group. A day is "active" if anything was recorded (same rule in the page and `src/board.ts`). Quran and
+  adhkar are deliberately not ranked. Tests 72 + 44 + 21 pass locally.
+  **Not shipped yet** (layout + summary + ranking: not committed, not deployed, artifact + offline copy not rebuilt).
+  Shipping needs migration `0005` applied remotely **before** `wrangler deploy`. `sw.js` is at v10.
 
 ## Open / next
 
-- Home: a small "your next لمّة" card under Today (needs an endpoint listing upcoming plans across groups).
+- Ship the new layout + summary + ranking (steps in "How to change, test, ship"), once he says so.
 - Forgot-password: needs email sending (custom domain + Cloudflare Email, or Resend). Until then he can
   switch accounts off/on but not reset passwords.
-- Group challenges (shared khatma: split 30 juz; opt-in streak board).
+- Group challenges: shared khatma (split 30 juz); maybe a weekly goal for the whole group.
 - Custom domain (would also give a nicer URL than `x5-study.x5-study-pwa.workers.dev`).
 - Possible later: move the page to React/TypeScript; write the API again in NestJS + PostgreSQL as his learning project.
 - The Figma file "X5 Plan — Colours" in his drafts is empty and can be deleted.

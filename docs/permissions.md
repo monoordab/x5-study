@@ -72,6 +72,21 @@ Only members of the group can see a plan or act on it; anyone else gets "not fou
 Costs are split equally between those who said they're coming and those who paid; the app only does the sums,
 no money moves.
 
+The "next لمّة" card on the Today screen (`GET /api/outings/next`) only looks inside groups you belong to, and skips
+plans you answered "no" to and cancelled ones.
+
+## الترتيب (group ranking)
+
+| Rule | |
+|---|---|
+| Taking part | off by default; each member switches it on or off for themselves, per group (nobody can do it for them) |
+| Seeing the ranking | only members who take part; others see just how many take part |
+| What is shown | name, colour, streak, active days, lessons, focus minutes, reading pages (last 7 days) and last sync time |
+| Never shown | task texts, book names, courses, Quran pages, hifz, adhkar, email |
+| Leaving the group | forgets the choice |
+
+The numbers are computed by the server from each member's synced progress (`src/board.ts`).
+
 ## Accounts
 
 | Action | Who |

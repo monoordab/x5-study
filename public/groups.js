@@ -1,4 +1,4 @@
-/* X5 Plan — "جماعتي": groups, invite links, members and roles.
+/* X5 Plan — "DBN": groups, invite links, members and roles.
  * Every action is checked again by the server (src/groups.ts); the rules here only decide which buttons to show.
  * Needs sync.js (window.X5Account) loaded first.
  */
@@ -22,13 +22,12 @@
   .g-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#0B0E24;flex:none}
   .g-role{font-size:.72rem;border-radius:999px;padding:1px 9px;font-weight:600;white-space:nowrap}
   .g-role.owner{background:var(--accent);color:var(--on-accent)} .g-role.admin{background:var(--done);color:#0B0E24} .g-role.member{background:var(--sunk);color:var(--muted)}
+  .g-new{display:flex;flex-direction:column;gap:10px}
   .g-row{display:flex;align-items:center;gap:12px;padding:12px 14px;min-width:0}
   .g-row .b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
   .g-row .n{font-weight:600;overflow-wrap:anywhere;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .g-row .s{font-size:.78rem;color:var(--muted)}
   .g-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-  button.g-open{border:0;background:none;text-align:start;width:100%;color:inherit}
-  button.g-open:hover{background:var(--sunk)}
   .g-form{display:flex;gap:8px;flex-wrap:wrap}
   .g-form .field{flex:1 1 200px}
   .g-inv{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
@@ -40,23 +39,15 @@
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
-  const tab = document.createElement('button');
-  tab.className = 'tab'; tab.setAttribute('role', 'tab'); tab.id = 'tab-groups'; tab.dataset.cat = 'todo';
-  tab.innerHTML = '<span class="dot" style="background:var(--accent)"></span>جماعتي';
-  const todoTab = $('#tab-todo'); (todoTab ? todoTab.after(tab) : $('.tabs').appendChild(tab));
-
   const view = document.createElement('div');
   view.className = 'view'; view.id = 'view-groups'; view.hidden = true; view.setAttribute('role', 'tabpanel');
   $('#view-tools').after(view);
+  $('#tab-groups').closest('.navitem').hidden = false;
 
-  function openTab() {
-    document.querySelectorAll('.view').forEach(v => { v.hidden = v !== view; });
-    document.querySelectorAll('.tabs .tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
-    try { history.replaceState(null, '', '#groups' + (joinCode ? '' : '')); } catch {}
-    render();
-  }
-  tab.addEventListener('click', openTab);
-  document.addEventListener('click', e => { const t = e.target.closest('.tabs .tab'); if ((t && t !== tab) || e.target.closest('[data-view],[data-go],[data-subgo],[data-azopen],[data-timer],[data-addcourse]')) { view.hidden = true; tab.setAttribute('aria-selected', 'false'); } }, true);
+  const openTab = () => window.X5Nav.go('groups');
+  window.addEventListener('x5-view', e => { if (e.detail === 'groups') render(); });
+  // the page's main button on this screen
+  const setAction = (label, run) => window.X5Nav.action('groups', label ? { label, run } : null);
 
   // ---------- state ----------
   let groups = null, current = null, detail = null, invites = [], auditLog = null, msg = '', armed = '', joinCode = null, joinInfo = null;
@@ -93,9 +84,10 @@
 
   async function render() {
     if (view.hidden) return;
+    setAction(null);
     const me = A.me;
     if (!me.email) {
-      view.innerHTML = `<div class="card g-hero"><h2>جماعتي</h2><p class="muted">اعمل مجموعة لولاد عمك أو أصحابك، وابعتلهم رابط دعوة. تقدمك الشخصي بيضل خاص فيك.</p>
+      view.innerHTML = `<div class="card g-hero"><h2>DBN</h2><p class="muted">اعمل مجموعة لولاد عمك أو أصحابك، وابعتلهم رابط دعوة. تقدمك الشخصي بيضل خاص فيك.</p>
         ${joinCode ? '<p>عندك دعوة لمجموعة. سجّل دخول أو اعمل حساب لتنضم.</p>' : ''}
         <button class="btn" data-g="signin">سجّل دخول</button></div>`;
       return;
@@ -126,17 +118,21 @@
       return renderDetail();
     }
     if (!groups) { view.innerHTML = '<p class="muted">عم يحمّل مجموعاتك…</p>'; await loadList(); return render(); }
+    const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 4a4 4 0 010 7M18 14a7 7 0 014 7"/></svg>';
+    const TINT = ['var(--d-code)', 'var(--d-lang)', 'var(--d-deen)', 'var(--d-read)'];
     view.innerHTML = `
       <div class="sec">
-        <div class="sec-head"><h2>جماعتي</h2><span class="note">مجموعات بتجمعك بأهلك وأصحابك</span></div>
-        <div class="list">${groups.length ? groups.map(g => `<button class="g-open" data-g="open" data-id="${g.id}"><div class="g-row"><div class="b"><span class="n">${esc(g.name)} <span class="g-role ${g.role}">${ROLE[g.role]}</span></span><span class="s">${g.members} عضو</span></div><span class="muted">فتح ←</span></div></button>`).join('')
-          : '<div class="empty">ما عندك مجموعات لسا. اعمل وحدة وابعت رابطها لجماعتك.</div>'}</div>
+        <div class="sec-head"><h2>مجموعاتي</h2><span class="note">مجموعات بتجمعك بأهلك وأصحابك</span></div>
+        ${groups.length ? `<div class="tiles">${groups.map((g, i) => `<button class="tile" data-g="open" data-id="${g.id}"><span class="ic" style="background:${TINT[i % TINT.length]}">${ICON}</span><span><b>${esc(g.name)}</b><small>${g.members} عضو · ${ROLE[g.role]}</small></span></button>`).join('')}</div>`
+          : '<div class="empty card">ما عندك مجموعات لسا. اعمل وحدة وابعت رابطها لجماعتك.</div>'}
       </div>
-      <form class="g-form" data-gform="create" autocomplete="off">
-        <input class="field" name="name" maxlength="40" placeholder="اسم المجموعة، مثلاً: ولاد العم" required>
-        <button class="btn" type="submit">اعمل مجموعة</button>
+      <form class="card g-new" data-gform="create" autocomplete="off">
+        <h3>مجموعة جديدة</h3>
+        <div class="g-form"><input class="field" name="name" maxlength="40" placeholder="اسم المجموعة، مثلاً: ولاد العم" aria-label="اسم المجموعة" required>
+        <button class="btn ghost" type="submit">اعمل مجموعة</button></div>
       </form>
       <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
+    setAction('مجموعة جديدة', () => { const i = view.querySelector('input[name=name]'); i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus({ preventScroll: true }); });
   }
 
   function renderDetail() {
@@ -174,6 +170,7 @@
         <div class="sec-head"><h2>${esc(d.group.name)}</h2><span class="note num">${d.members.length} عضو</span></div>
       </div>
       <div class="sec" id="g-outings" data-gid="${d.group.id}"></div>
+      <div class="sec" id="g-board" data-gid="${d.group.id}"></div>
       <div class="sec">
         <div class="sec-head"><h2>الأعضاء</h2></div>
         ${can(my, 'rename') ? `<details><summary>غيّر الاسم</summary><form class="g-form" data-gform="rename" style="margin-top:8px"><input class="field" name="name" maxlength="40" value="${esc(d.group.name)}" required><button class="btn ghost" type="submit">احفظ</button></form></details>` : ''}
@@ -188,6 +185,7 @@
       </div>
       <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
     window.dispatchEvent(new CustomEvent('x5-group-detail', { detail: { id: d.group.id, name: d.group.name, role: my } }));
+    setAction('لمّة جديدة', () => window.dispatchEvent(new CustomEvent('x5-outing-new')));
   }
   const ACTION = { create: 'عمل المجموعة', join: 'انضم', leave: 'طلع', remove: 'شال', set_role: 'غيّر دور', transfer: 'سلّم الملكية لـ', rename: 'غيّر الاسم لـ', invite_create: 'عمل رابط دعوة', invite_revoke: 'ألغى رابط دعوة', delete_group: 'حذف المجموعة', outing_create: 'عمل لمّة', outing_confirm: 'ثبّت لمّة', outing_cancel: 'ألغى لمّة', outing_reopen: 'رجّع لمّة للتصويت', outing_delete: 'حذف لمّة' };
   const armBtn = (key, label, sure, danger) => `<button class="mini ${danger ? 'weak g-danger' : ''}" data-g="arm" data-key="${esc(key)}">${armed === key ? sure : label}</button>`;
@@ -212,7 +210,7 @@
       return render();
     }
     if (k === 'open') { current = b.dataset.id; detail = null; auditLog = null; msg = ''; return render(); }
-    if (k === 'back') { current = null; detail = null; groups = null; msg = ''; return render(); }
+    if (k === 'back') { setAction(null); current = null; detail = null; groups = null; msg = ''; return render(); }
     if (k === 'audit') {
       if (auditLog === null) { const r = await A.api('GET', `groups/${current}/audit`); auditLog = r.ok ? r.data.entries : []; renderDetail(); view.querySelector('details.card').open = true; }
       return;
@@ -253,6 +251,9 @@
 
   let lastEmail = A.me.email, lastApproved = A.me.approved;
   window.addEventListener('x5-account', () => { if (A.me.email === lastEmail && A.me.approved === lastApproved) return; lastEmail = A.me.email; lastApproved = A.me.approved; groups = null; current = null; detail = null; joinInfo = null; if (!view.hidden) render(); });
+
+  // another script (the "next لمّة" card) can ask for one group
+  window.X5Groups = { open(id) { current = id; detail = null; auditLog = null; msg = ''; } };
 
   if (joinCode || location.hash === '#groups') openTab();
 })();

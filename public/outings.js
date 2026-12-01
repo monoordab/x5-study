@@ -27,7 +27,7 @@
 
   // ---------- styles ----------
   const css = `
-  .o-card{border:0;background:var(--surface);box-shadow:0 0 0 1px var(--line);border-radius:var(--r);padding:14px;text-align:start;display:flex;flex-direction:column;gap:6px;width:100%;color:inherit}
+  .o-card{border:0;background:var(--surface);border-radius:var(--r);padding:14px;text-align:start;display:flex;flex-direction:column;gap:6px;width:100%;color:inherit}
   .o-card:hover{background:var(--raised)}
   .o-card .t{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
   .o-card .s{font-size:.8rem;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
@@ -100,7 +100,7 @@
 
   function renderList(slot) {
     const items = (list && slot.dataset.gid === group?.id) ? list : null;
-    slot.innerHTML = `<div class="sec-head"><h2>اللمّات</h2><button class="btn" data-o="new">لمّة جديدة +</button></div>
+    slot.innerHTML = `<div class="sec-head"><h2>اللمّات</h2></div>
       ${items === null ? '<p class="muted">عم يحمّل…</p>' : items.length ? `<div class="o-list">${items.map(o => {
         const when = o.time_at ? (o.status === 'confirmed' ? until(o.time_at) + ' · ' : '') + fmtShort(o.time_at) : (o.time_label || '');
         return `<button class="o-card" data-o="open" data-id="${o.id}"><span class="t"><span>${esc(o.title)}</span><span class="o-pill ${o.status}">${STATUS[o.status]}</span></span>
@@ -109,20 +109,48 @@
   }
 
   document.addEventListener('click', e => {
-    const b = e.target.closest('#g-outings [data-o]'); if (!b) return;
-    if (b.dataset.o === 'new') { cur = null; d = null; mode = 'new'; openView(); }
-    if (b.dataset.o === 'open') { cur = b.dataset.id; d = null; mode = 'view'; openView(); }
+    const b = e.target.closest('#g-outings [data-o="open"]'); if (!b) return;
+    cur = b.dataset.id; d = null; mode = 'view'; openView();
   });
+  window.addEventListener('x5-outing-new', () => { cur = null; d = null; mode = 'new'; openView(); });
+
+  // ---------- "your next لمّة" on the Today screen ----------
+  const CAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5zM8 3v4M16 3v4M5 10h14"/></svg>';
+  let next = null, nextAt = 0;
+  function drawNext() {
+    const box = $('#nextOuting'); if (!box) return;
+    if (!next) { box.innerHTML = ''; return; }
+    const when = next.time_at ? `${until(next.time_at)} · ${fmtShort(next.time_at)}` : (next.time_label || STATUS[next.status]);
+    box.innerHTML = `<button class="nextout" type="button"><span class="ic">${CAL}</span><span class="b">
+      <small>لمّتك الجاية · ${esc(next.group_name)}</small><b>${esc(next.title)}</b>
+      <small>${esc(when)} · ${next.going} جاي${next.mine ? '' : ' · ما رديت لسا'}</small></span></button>`;
+    box.firstElementChild.addEventListener('click', () => {
+      group = { id: next.group_id, name: next.group_name };
+      window.X5Groups?.open(next.group_id);
+      cur = next.id; d = null; mode = 'view'; openView();
+    });
+  }
+  async function loadNext(force) {
+    const me = A.me;
+    if (!me.email || me.approved === false) { next = null; nextAt = 0; return drawNext(); }
+    if (!force && Date.now() - nextAt < 30000) return;
+    nextAt = Date.now();
+    try { const r = await A.api('GET', 'outings/next'); if (r.ok) next = r.data.outing; } catch { /* offline: keep what we have */ }
+    drawNext();
+  }
+  let who = A.me.email + A.me.approved;
+  window.addEventListener('x5-account', () => { const w = A.me.email + A.me.approved; if (w !== who) { who = w; next = null; loadNext(true); } });
+  window.addEventListener('x5-view', e => { if (e.detail === 'home') loadNext(); });
+  loadNext(true);
 
   // ---------- own screen ----------
   function openView() {
-    document.querySelectorAll('.view').forEach(v => { v.hidden = v !== view; });
     msg = ''; armed = '';
+    window.X5Nav.show('outing');
     window.scrollTo({ top: 0 });
     render();
   }
-  function back() { view.hidden = true; const t = $('#tab-groups'); if (t) t.click(); }
-  document.addEventListener('click', e => { const t = e.target.closest('.tabs .tab'); if (t) view.hidden = true; }, true);
+  function back() { nextAt = 0; window.X5Nav.go('groups'); }
 
   async function load() {
     const r = await A.api('GET', `outings/${cur}`);

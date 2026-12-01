@@ -140,5 +140,22 @@ r = await mem.call('GET', `groups/${g}/outings`);
 expect('list shows the remaining outing', r.data?.outings?.length, 1);
 expect('list shows it confirmed', r.data?.outings?.[0]?.status, 'confirmed');
 
+// "your next لمّة" on the Today screen
+r = await mem.call('GET', 'outings/next');
+expect('next outing is the confirmed one', r.data?.outing?.id, o);
+r = await out.call('GET', 'outings/next');
+expect('outsider gets no next outing', r.data?.outing, null);
+await mem.call('POST', `outings/${o}/rsvp`, { status: 'no' });
+r = await mem.call('GET', 'outings/next');
+expect('a plan I declined is not shown', r.data?.outing, null);
+const o3 = (await org.call('POST', `groups/${g}/outings`, { title: 'فطور' })).data.id;
+r = await mem.call('GET', 'outings/next');
+expect('falls back to a plan still being decided', r.data?.outing?.id, o3);
+await org.call('POST', `outings/${o3}/cancel`);
+r = await mem.call('GET', 'outings/next');
+expect('cancelled plans are not shown', r.data?.outing, null);
+r = await client('nobody').call('GET', 'outings/next');
+expect('signed-out visitor is refused', r.status, 401);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
