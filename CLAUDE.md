@@ -131,6 +131,11 @@ Rules that bite:
   **Shipped 2026-12-01** (layout + summary + ranking): remote migration `0005`, Worker deployed, `sw.js` v10,
   commit `9a48793` pushed, claude.ai artifact republished, offline copy rebuilt.
 
+- 2026-12-01 The user's own study sections (`state.sections`, ids `s_…`, view `view-sec`; deleting one moves its
+  courses and tasks back to the general list) and collapsible blocks (`details.fold[data-fold]`, remembered in
+  `localStorage['x5-fold']`; scripts use `X5Nav.fold(id, openByDefault)`). `sw.js` v11. Checked locally.
+  **Shipped 2026-12-01**: Worker deployed, pushed, claude.ai artifact republished, offline copy rebuilt.
+
 ## Open / next
 
 - Ideas offered for DBN, not chosen yet: shared khatma, a weekly group goal, a "well done" button on the ranking.

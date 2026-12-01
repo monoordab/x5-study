@@ -150,8 +150,9 @@
       return `<div class="g-row">${av(m)}<div class="b"><span class="n">${esc(m.name)}${self ? ' <span class="muted">(إنت)</span>' : ''} <span class="g-role ${m.role}">${ROLE[m.role]}</span></span><span class="s">انضم ${fmtDate(m.joined_at)}</span></div><div class="g-acts">${acts.join('')}</div></div>`;
     };
     const inv = can(my, 'invite') ? `
-      <div class="sec">
-        <div class="sec-head"><h2>روابط الدعوة</h2><span class="note">كل رابط لشخص واحد، وبيوقف بعد ما يستعمله</span></div>
+      <details class="fold" ${window.X5Nav.fold('g-invites', false)}>
+        <summary><h2>روابط الدعوة</h2><span class="note num">${invites.length || ''}</span></summary><div class="foldbody">
+        <span class="muted">كل رابط لشخص واحد، وبيوقف بعد ما يستعمله</span>
         <form class="g-form" data-gform="invite" autocomplete="off">
           <input class="field" name="label" maxlength="40" placeholder="لمين الرابط؟ مثلاً: حسن">
           <select class="field" name="days" aria-label="المدة" style="flex:0 1 140px"><option value="1">يوم واحد</option><option value="7" selected>أسبوع</option><option value="30">شهر</option></select>
@@ -162,8 +163,8 @@
             <div class="g-acts" style="justify-content:flex-start"><button class="mini" data-g="copy" data-code="${i.code}">انسخ</button>
             <a class="mini" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`انضم لمجموعة "${d.group.name}" على X5 Plan: ${inviteUrl(i.code)}`)}">واتساب</a>
             ${armBtn(`revoke:${i.code}`, 'ألغيه', 'متأكد؟', true)}</div></div>`).join('') : '<div class="empty">ما في روابط فعّالة.</div>'}</div>
-      </div>` : '';
-    const log = can(my, 'view_audit') ? `<details class="card"><summary data-g="audit">سجل النشاط</summary><div class="g-log">${auditLog ? auditLog.map(a => `<span>${fmtDate(a.at)} · ${esc(a.actor || '—')} ${esc(ACTION[a.action] || a.action)} ${esc(a.target || '')}</span>`).join('') || 'ما في شي لسا.' : 'عم يحمّل…'}</div></details>` : '';
+      </div></details>` : '';
+    const log = can(my, 'view_audit') ? `<details class="card g-audit"><summary data-g="audit">سجل النشاط</summary><div class="g-log">${auditLog ? auditLog.map(a => `<span>${fmtDate(a.at)} · ${esc(a.actor || '—')} ${esc(ACTION[a.action] || a.action)} ${esc(a.target || '')}</span>`).join('') || 'ما في شي لسا.' : 'عم يحمّل…'}</div></details>` : '';
     view.innerHTML = `
       <div class="row2" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="golink" data-g="back">→ مجموعاتي</button><span class="g-role ${my}">إنت ${ROLE[my]}</span></div>
       <div class="sec">
@@ -171,11 +172,11 @@
       </div>
       <div class="sec" id="g-outings" data-gid="${d.group.id}"></div>
       <div class="sec" id="g-board" data-gid="${d.group.id}"></div>
-      <div class="sec">
-        <div class="sec-head"><h2>الأعضاء</h2></div>
+      <details class="fold" ${window.X5Nav.fold('g-members', true)}>
+        <summary><h2>الأعضاء</h2><span class="note num">${d.members.length}</span></summary><div class="foldbody">
         ${can(my, 'rename') ? `<details><summary>غيّر الاسم</summary><form class="g-form" data-gform="rename" style="margin-top:8px"><input class="field" name="name" maxlength="40" value="${esc(d.group.name)}" required><button class="btn ghost" type="submit">احفظ</button></form></details>` : ''}
         <div class="list">${d.members.map(memberRow).join('')}</div>
-      </div>
+      </div></details>
       ${inv}
       ${log}
       <div class="card" style="display:flex;flex-direction:column;gap:8px">
@@ -212,7 +213,7 @@
     if (k === 'open') { current = b.dataset.id; detail = null; auditLog = null; msg = ''; return render(); }
     if (k === 'back') { setAction(null); current = null; detail = null; groups = null; msg = ''; return render(); }
     if (k === 'audit') {
-      if (auditLog === null) { const r = await A.api('GET', `groups/${current}/audit`); auditLog = r.ok ? r.data.entries : []; renderDetail(); view.querySelector('details.card').open = true; }
+      if (auditLog === null) { const r = await A.api('GET', `groups/${current}/audit`); auditLog = r.ok ? r.data.entries : []; renderDetail(); view.querySelector('details.g-audit').open = true; }
       return;
     }
     if (k === 'copy') {
