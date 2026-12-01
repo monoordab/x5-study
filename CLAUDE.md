@@ -128,12 +128,12 @@ Rules that bite:
 - 2026-12-01 "ملخّصي" tab under اليوم (streaks, 7-day chart, totals vs the week before) and the opt-in ranking in
   each DBN group. A day is "active" if anything was recorded (same rule in the page and `src/board.ts`). Quran and
   adhkar are deliberately not ranked. Tests 72 + 44 + 21 pass locally.
-  **Not shipped yet** (layout + summary + ranking: not committed, not deployed, artifact + offline copy not rebuilt).
-  Shipping needs migration `0005` applied remotely **before** `wrangler deploy`. `sw.js` is at v10.
+  **Shipped 2026-12-01** (layout + summary + ranking): remote migration `0005`, Worker deployed, `sw.js` v10,
+  commit `9a48793` pushed, claude.ai artifact republished, offline copy rebuilt.
 
 ## Open / next
 
-- Ship the new layout + summary + ranking (steps in "How to change, test, ship"), once he says so.
+- Ideas offered for DBN, not chosen yet: shared khatma, a weekly group goal, a "well done" button on the ranking.
 - Forgot-password: needs email sending (custom domain + Cloudflare Email, or Resend). Until then he can
   switch accounts off/on but not reset passwords.
 - Group challenges: shared khatma (split 30 juz); maybe a weekly goal for the whole group.
