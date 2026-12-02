@@ -7,7 +7,7 @@ import { Env, User, json, fail, readJson, cleanName, randomCode } from './http';
 export type GroupRole = 'owner' | 'admin' | 'member';
 type Action =
   | 'view' | 'rename' | 'invite' | 'view_audit' | 'delete_group' | 'set_role' | 'transfer'
-  | 'remove_member' | 'remove_admin';
+  | 'remove_member' | 'remove_admin' | 'set_goal' | 'manage_khatma';
 
 const MAX_OWNED_GROUPS = 10;
 const MAX_MEMBERS = 50;
@@ -21,6 +21,8 @@ export function can(role: GroupRole | null, action: Action): boolean {
     case 'rename':
     case 'invite':
     case 'view_audit':
+    case 'set_goal':
+    case 'manage_khatma':
     case 'remove_member': return role === 'owner' || role === 'admin';
     case 'remove_admin':
     case 'set_role':

@@ -21,6 +21,7 @@ import { Env, User, json, fail, COLORS, cleanName } from './http';
 import { groupsRoute, prepareAccountDeletion } from './groups';
 import { outingsRoute } from './outings';
 import { boardRoute } from './board';
+import { khatmaRoute } from './khatma';
 
 const COOKIE = 'x5_session';
 const SESSION_DAYS = 60;
@@ -338,6 +339,8 @@ export default {
       if (o) return o;
       const b = await boardRoute(req, env, user, url);
       if (b) return b;
+      const kh = await khatmaRoute(req, env, user, url.pathname);
+      if (kh) return kh;
       if (route === 'POST /api/password') return await changePassword(req, env, user);
       if (route === 'GET /api/progress') return await getProgress(env, user.id);
       if (route === 'PUT /api/progress') return await putProgress(req, env, user.id);

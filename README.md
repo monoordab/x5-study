@@ -26,6 +26,8 @@ public/               what gets served: built index.html, sync.js, sw.js, manife
 src/worker.ts         the API (/api/*): accounts, sessions, progress, owner tools
 src/groups.ts         groups, invites, members, roles — can() is the permission table
 public/groups.js      the "DBN" (groups) screen
+public/board.js       ranking, group goal and cheers inside a group
+public/khatma.js      shared khatma inside a group
 migrations/           D1 schema
 scripts/build.py      builds public/index.html from app/x5-study.html
 scripts/make_icons.py draws the icons

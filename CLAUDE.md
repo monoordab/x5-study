@@ -48,12 +48,15 @@ src/worker.ts          API entry: accounts, sessions, progress sync, owner tools
 src/http.ts            shared helpers + User type + colour list
 src/groups.ts          groups, invites, members, roles — can() is the permission table
 src/outings.ts         لمّات — canManage() decides organiser powers
-migrations/0001..0005  D1 schema (apply in order)
+migrations/0001..0006  D1 schema (apply in order)
 docs/permissions.md    every rule, for people; keep in sync with the code
 scripts/build.py       app/x5-study.html → public/index.html (+ PWA head, X5_DEFAULT_PLAN='basic', script tags)
-src/board.ts           opt-in group ranking; stats() computes totals from synced progress
+src/board.ts           opt-in group ranking, weekly group goal, cheers; stats() computes totals from synced progress
+src/khatma.ts          shared khatma (30 parts to take and finish)
+public/khatma.js       the khatma block inside a group
 public/board.js        the "الترتيب" block inside a group
-scripts/test_board.mjs  21 checks for the ranking (LOCAL dev server only)
+scripts/test_board.mjs  46 checks: ranking, streak rules, group goal, cheers (LOCAL dev server only)
+scripts/test_khatma.mjs 25 checks for the khatma (LOCAL dev server only)
 scripts/make_icons.py  draws the PNG icons
 scripts/test_permissions.mjs  72 checks: accounts, approval, groups, invites (LOCAL dev server only)
 scripts/test_outings.mjs      44 checks for لمّات (LOCAL dev server only)
@@ -65,7 +68,7 @@ scripts/test_outings.mjs      44 checks for لمّات (LOCAL dev server only)
 python scripts/build.py                                   # after editing app/x5-study.html
 npx wrangler d1 migrations apply x5-study --local          # after adding a migration
 npx wrangler dev --port 8787                               # http://127.0.0.1:8787
-node scripts/test_permissions.mjs && node scripts/test_outings.mjs && node scripts/test_board.mjs
+node scripts/test_permissions.mjs && node scripts/test_outings.mjs && node scripts/test_board.mjs && node scripts/test_khatma.mjs
 npx wrangler d1 migrations apply x5-study --remote         # only when migrations/ changed
 npx wrangler deploy
 git add -A && git commit && git push
@@ -135,6 +138,14 @@ Rules that bite:
   courses and tasks back to the general list) and collapsible blocks (`details.fold[data-fold]`, remembered in
   `localStorage['x5-fold']`; scripts use `X5Nav.fold(id, openByDefault)`). `sw.js` v11. Checked locally.
   **Shipped 2026-12-01**: Worker deployed, pushed, claude.ai artifact republished, offline copy rebuilt.
+
+- 2026-12-02 Packages 1-3 from the ideas list: custom habits (daily / chosen days / N a week / several a day), rest days
+  of the week + one freeze a week (a streak is never broken by them; `dayStreak()` in the page and `stats()` in
+  `src/board.ts` must stay the same), motion (confetti when the day is done, haptics, tick pop, count-up, swipe a task
+  to tick it; all off for reduced motion), icon shortcuts + app badge, exams with a daily need, weekly review + week
+  goal, focus forest (a tree per timer session, wilts if stopped early), group weekly goal, cheers, shared khatma.
+  Migration `0006`, `sw.js` v12. Checked locally (browser scripts + 46/25/44/72 server checks).
+  **Shipped 2026-12-02**: remote migration `0006`, Worker deployed (`sw.js` v12), pushed, claude.ai artifact republished, offline copy rebuilt.
 
 ## Open / next
 

@@ -37,6 +37,7 @@ tail = """
 <script src="groups.js"></script>
 <script src="outings.js"></script>
 <script src="board.js"></script>
+<script src="khatma.js"></script>
 <script src="admin.js"></script>
 <script>
 if ('serviceWorker' in navigator) {

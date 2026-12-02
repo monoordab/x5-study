@@ -172,6 +172,7 @@
       </div>
       <div class="sec" id="g-outings" data-gid="${d.group.id}"></div>
       <div class="sec" id="g-board" data-gid="${d.group.id}"></div>
+      <div class="sec" id="g-khatma" data-gid="${d.group.id}"></div>
       <details class="fold" ${window.X5Nav.fold('g-members', true)}>
         <summary><h2>الأعضاء</h2><span class="note num">${d.members.length}</span></summary><div class="foldbody">
         ${can(my, 'rename') ? `<details><summary>غيّر الاسم</summary><form class="g-form" data-gform="rename" style="margin-top:8px"><input class="field" name="name" maxlength="40" value="${esc(d.group.name)}" required><button class="btn ghost" type="submit">احفظ</button></form></details>` : ''}
@@ -188,7 +189,7 @@
     window.dispatchEvent(new CustomEvent('x5-group-detail', { detail: { id: d.group.id, name: d.group.name, role: my } }));
     setAction('لمّة جديدة', () => window.dispatchEvent(new CustomEvent('x5-outing-new')));
   }
-  const ACTION = { create: 'عمل المجموعة', join: 'انضم', leave: 'طلع', remove: 'شال', set_role: 'غيّر دور', transfer: 'سلّم الملكية لـ', rename: 'غيّر الاسم لـ', invite_create: 'عمل رابط دعوة', invite_revoke: 'ألغى رابط دعوة', delete_group: 'حذف المجموعة', outing_create: 'عمل لمّة', outing_confirm: 'ثبّت لمّة', outing_cancel: 'ألغى لمّة', outing_reopen: 'رجّع لمّة للتصويت', outing_delete: 'حذف لمّة' };
+  const ACTION = { create: 'عمل المجموعة', join: 'انضم', leave: 'طلع', remove: 'شال', set_role: 'غيّر دور', transfer: 'سلّم الملكية لـ', rename: 'غيّر الاسم لـ', invite_create: 'عمل رابط دعوة', invite_revoke: 'ألغى رابط دعوة', delete_group: 'حذف المجموعة', outing_create: 'عمل لمّة', outing_confirm: 'ثبّت لمّة', outing_cancel: 'ألغى لمّة', outing_reopen: 'رجّع لمّة للتصويت', outing_delete: 'حذف لمّة', goal_set: 'حط هدف أسبوعي', goal_clear: 'شال الهدف الأسبوعي', khatma_create: 'بلّش ختمة', khatma_complete: 'ختمت ختمة', khatma_delete: 'حذف ختمة' };
   const armBtn = (key, label, sure, danger) => `<button class="mini ${danger ? 'weak g-danger' : ''}" data-g="arm" data-key="${esc(key)}">${armed === key ? sure : label}</button>`;
 
   // ---------- actions ----------

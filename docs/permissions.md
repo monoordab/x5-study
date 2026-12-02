@@ -87,6 +87,29 @@ plans you answered "no" to and cancelled ones.
 
 The numbers are computed by the server from each member's synced progress (`src/board.ts`).
 
+### Weekly group goal and cheers (part of the ranking)
+
+| Rule | |
+|---|---|
+| Who sets or clears the weekly goal | the group's owner and admins; it repeats every week (Saturday to Friday) until changed |
+| What it measures | one of: focus minutes, lessons, reading pages, active days, added up over the members who take part |
+| Who sees its progress | members who take part; others see only the target |
+| Cheers ("عاشت إيدك") | only between two members who both take part; never to yourself; one per person per day, at most 10 a day; nobody can cheer in someone else's name |
+
+## ختمة جماعية (shared khatma)
+
+| Action | any member | group admin / owner |
+|---|---|---|
+| See a khatma and who took which part | yes | yes |
+| Start a khatma (at most 3 open at once) | no | yes |
+| Take a free part for yourself (at most 5 unfinished at once) | yes | yes |
+| Give back your own unfinished part | yes | yes |
+| Free a part somebody else took but has not finished | no | yes |
+| Mark a part finished | only the person who took it | only the person who took it |
+| Delete a khatma | only if they started it | yes |
+
+Finished parts can't be given back. When all 30 are finished the khatma is marked complete (undoing a part reopens it).
+
 ## Accounts
 
 | Action | Who |
