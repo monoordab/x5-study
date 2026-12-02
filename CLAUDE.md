@@ -149,6 +149,17 @@ Rules that bite:
 
 ## Open / next
 
+- **NEXT (asked 2026-12-03, not started): postponing tasks + carry-over + notifications.**
+  1. Postpone a task: a "later" button on a task / Today row (tomorrow, in 2 days, next week, pick a date) that
+     moves `due` (tasks) or hides the item for today; remember how many times it was postponed.
+  2. Carry-over: whatever was not done yesterday shows on today's list as "from yesterday" (tasks with `due` < today
+     already do; add the same for daily items and habits that were due), with a one-tap "move to tomorrow" / "drop".
+     Must not break streaks: a postponed item is not a miss.
+  3. Notifications: needs a plan. Local reminders only work while the app is open; real ones need Web Push
+     (service worker `push` handler, VAPID keys as Worker secrets, a subscriptions table = new migration `0007`,
+     a Cloudflare Cron Trigger sending at the user's chosen times, and iOS only after "Add to Home Screen").
+     Ask for the times/kinds first (adhkar, wird, tasks due, exam days) and keep the opt-in per device.
+
 - Ideas offered for DBN, not chosen yet: shared khatma, a weekly group goal, a "well done" button on the ranking.
 - Forgot-password: needs email sending (custom domain + Cloudflare Email, or Resend). Until then he can
   switch accounts off/on but not reset passwords.
