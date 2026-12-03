@@ -122,7 +122,7 @@ Rules that bite:
   turns solid "متأكد؟" on the first tap)**. Inline on the row only the actions you use all the time (steppers +1/+5, «اقرأ»).
 - Sizes: `.act` 40 px, `.more` 36 px, `.chk` 26 px; `.mini`/`.step` are for compact inline spots only.
 - Every delete link is now the `.del` danger button (bin icon, outlined → solid when armed) and the habit «تعديل» is a soft button;
-  habits/exams/books/courses/cards/dhikr list use them. Exams still can't be edited (only deleted): add «تعديل» there next.
+  habits/exams/books/courses/cards/dhikr list use them. Exams have «تعديل» too (`openExamSheet(id)`, `editEx`; progress `done` is kept, clamped to the new total).
 - Tasks: `todoRow` (moreTd/ppOpen). Today rows: `item` in `renderToday` (moreRow). Adhkar rows have no ⋯ (never postponed).
 
 - Identity "Night · Ink": near-black ground `#010309`, surfaces in even steps
@@ -165,7 +165,7 @@ Rules that bite:
   «من أمس» row for a chosen-days habit missed yesterday.
 
 - 2026-12-03 **Tasks are editable** (tap the title or «عدّل»: same sheet as new task) and have a note + repeat (daily/weekly/monthly:
-  ticking a repeating task creates its next turn once, `spawned`). `sw.js` v17; v18-v20 = button template (see Design). He wants the app used for real tasks and
+  ticking a repeating task creates its next turn once, `spawned`). `sw.js` v17; v18-v21 = button template (see Design). He wants the app used for real tasks and
   scheduling: add what is missing (ideas: subtasks, time of day for a task, week view, tags).
 
 ## Open / next
