@@ -153,6 +153,10 @@ Rules that bite:
 - 2026-12-03 **Postpone + carry-over**: tasks «أجّل» (counts `todo.pp`), Today rows «لبكرة» (`state.skip`, never a miss),
   «من أمس» row for a chosen-days habit missed yesterday.
 
+- 2026-12-03 **Tasks are editable** (tap the title or «عدّل»: same sheet as new task) and have a note + repeat (daily/weekly/monthly:
+  ticking a repeating task creates its next turn once, `spawned`). `sw.js` v17. He wants the app used for real tasks and
+  scheduling: add what is missing (ideas: subtasks, time of day for a task, week view, tags).
+
 ## Open / next
 
 - (done 2026-12-03, see log) postpone, carry-over, notifications. Possible next: let him pick the reminder times
