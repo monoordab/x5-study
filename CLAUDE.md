@@ -159,6 +159,8 @@ Rules that bite:
 
 ## Open / next
 
+- **Parked by him (2026-12-03, "advanced, later"):** subtasks, time of day for a task, week view, task tags. Don't start unless he asks.
+
 - (done 2026-12-03, see log) postpone, carry-over, notifications. Possible next: let him pick the reminder times
   (fixed in `SLOTS` in `src/push.ts`), a "snooze" action on the notification, check on iPhone after Add to Home Screen.
 - 2026-12-03 Web Push was built and shipped, then **removed the same day** at his request: reminders are now **in-app**
