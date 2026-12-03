@@ -110,15 +110,14 @@ The numbers are computed by the server from each member's synced progress (`src/
 
 Finished parts can't be given back. When all 30 are finished the khatma is marked complete (undoing a part reopens it).
 
-## التنبيهات (Web Push)
+## برنامج مشارَك (share packs)
 
-- Opt-in per device, only for a signed-in, approved account. Each device row (`push_subs`) belongs to one account.
-- You can only read, test or remove subscriptions of your own device; someone else's endpoint answers "not found".
-- Only `https://` endpoints are accepted; at most 10 devices per account; kinds are limited to adhkar, wird, tasks, exams.
-- A Cron Trigger (every 15 minutes) reads the account's synced progress and sends only what is still left to do, once
-  per slot per day (6:00/17:00/22:00 adhkar, 20:00 wird, 8:00 tasks, 18:00 exams, in the device's time zone).
-- Messages are encrypted for the device (RFC 8291) and signed with VAPID; the private key is the Worker secret `VAPID_JWK`.
-- Dead subscriptions (404/410 from the push service) are deleted automatically.
+- Any approved, signed-in account can make a pack from its own habits, adhkar and books (max 20 packs per account).
+- The server stores a cleaned snapshot (known fields only, length limits), never progress. The link/code is the secret:
+  anyone approved who has it can preview it (they see the owner's display name, not the email) and add it to their own plan.
+- Adding is done in the receiver's app: it only appends, skips duplicates, never changes or deletes what they have.
+- Only the owner can list or delete their packs. Unapproved accounts get 403; a link opened while signed out is kept
+  and opens after sign-in/approval.
 
 ## Accounts
 

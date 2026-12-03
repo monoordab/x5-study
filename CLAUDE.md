@@ -52,9 +52,9 @@ migrations/0001..0006  D1 schema (apply in order)
 docs/permissions.md    every rule, for people; keep in sync with the code
 scripts/build.py       app/x5-study.html → public/index.html (+ PWA head, X5_DEFAULT_PLAN='basic', script tags)
 src/board.ts           opt-in group ranking, weekly group goal, cheers; stats() computes totals from synced progress
-src/push.ts            Web Push reminders: API, VAPID + RFC 8291 encryption, the */15 cron (runReminders)
-public/push.js         the «التنبيهات» card at the end of الإعدادات (per device, opt-in)
-scripts/test_push.mjs  14 checks; run `npx wrangler dev --port 8787 --test-scheduled` (needs VAPID_JWK in .dev.vars)
+src/shares.ts          share packs (habits/adhkar/books behind a code): create, preview, delete
+public/share.js        «شارك برنامجك» card in الإعدادات + the preview/add dialog for `/?pack=CODE`
+scripts/test_shares.mjs 10 checks (LOCAL dev server only)
 src/khatma.ts          shared khatma (30 parts to take and finish)
 public/khatma.js       the khatma block inside a group
 public/board.js        the "الترتيب" block inside a group
@@ -150,19 +150,22 @@ Rules that bite:
   Migration `0006`, `sw.js` v12. Checked locally (browser scripts + 46/25/44/72 server checks).
   **Shipped 2026-12-02**: remote migration `0006`, Worker deployed (`sw.js` v12), pushed, claude.ai artifact republished, offline copy rebuilt.
 
-- 2026-12-03 **Postpone + carry-over + reminders** (shipped). Tasks: «أجّل» (tomorrow / +2 days /
-  next week / date, counts `todo.pp`). Today rows: «لبكرة» hides for today via `state.skip` (never a miss). «من أمس» row
-  for a chosen-days habit missed yesterday. **Web Push**: migration `0007` (`push_subs`), `src/push.ts`, Cron `*/15`,
-  secret `VAPID_JWK`, `push.js`, `sw.js` v14. Kinds: adhkar 6:00/17:00/22:00, wird 20:00, tasks 8:00, exams 18:00 (only if
-  something is left, once per slot per day, device time zone). Tests 72+44+46+25+14 pass locally. The browser pane can't
-  grant notification permission, so the real subscribe step must be tried on his phone.
+- 2026-12-03 **Postpone + carry-over**: tasks «أجّل» (counts `todo.pp`), Today rows «لبكرة» (`state.skip`, never a miss),
+  «من أمس» row for a chosen-days habit missed yesterday.
 
 ## Open / next
 
 - (done 2026-12-03, see log) postpone, carry-over, notifications. Possible next: let him pick the reminder times
   (fixed in `SLOTS` in `src/push.ts`), a "snooze" action on the notification, check on iPhone after Add to Home Screen.
-- **Shipped 2026-12-03**: secret `VAPID_JWK` set, remote migration `0007`, Worker deployed (cron `*/15`), commit `430026e` pushed,
-  claude.ai artifact republished, offline copy rebuilt. Still to try: the real subscribe + test push on his phone.
+- 2026-12-03 Web Push was built and shipped, then **removed the same day** at his request: reminders are now **in-app**
+  (cards at the top of اليوم, computed from state by hour; «تمام» hides one for the day via `state.skip['n_…']`).
+  Migration `0008` drops `push_subs`; secret `VAPID_JWK` to delete; cron removed. Morning/evening/sleep adhkar can
+  **never be postponed** (`NO_POSTPONE` in the page): tomorrow is a new day for them.
+- 2026-12-03 **Share packs** (migration `0008`, `src/shares.ts`, `public/share.js`, `sw.js` v16): link `/?pack=CODE`;
+  receiver previews, ticks what to take, it is appended to their plan. Tests 72+44+46+25+10 pass locally.
+  Program default start = Friday 2026-12-04.
+- **Shipped 2026-12-03 (remote 0008 applied, VAPID_JWK deleted, Worker deployed):**
+  pushed, artifact republished, offline copy rebuilt.**
 
 - Ideas offered for DBN, not chosen yet: shared khatma, a weekly group goal, a "well done" button on the ranking.
 - Forgot-password: needs email sending (custom domain + Cloudflare Email, or Resend). Until then he can

@@ -140,6 +140,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .daybar .line{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;color:var(--muted)}
 .daybar .bar{height:6px;background:var(--sunk)}
 .daybar .meta{font-size:.78rem;color:var(--faint)}
+.nextout.note>.b{flex:1;background:none;border:0;color:inherit;text-align:start;padding:0;display:flex;flex-direction:column;gap:2px;font:inherit}
 .nextout{display:flex;align-items:center;gap:12px;width:100%;border:0;text-align:start;background:var(--surface);border-radius:var(--r);padding:14px 16px}
 .nextout .ic,.tile .ic{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--d-code);color:var(--bg)}
 .nextout svg,.tile svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -964,6 +965,7 @@ const DHIKR_DEFAULT=[
  {id:'tahlil',text:'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير',target:10},
  {id:'salat',text:'اللهم صلِّ وسلم على نبينا محمد',target:10},
 ];
+window.X5_DHIKR_DEFAULT=DHIKR_DEFAULT; /* share.js seeds a list that was never saved */
 /* أذكار الصباح والمساء — من حصن المسلم. t: نص الصباح، e: نص المساء إذا بيختلف، n: العدد، only: s صباح بس / m مساء بس */
 const AZKAR=[
  {t:'أعوذ بالله من الشيطان الرجيم\nاللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ',n:1,h:'آية الكرسي'},
@@ -1139,13 +1141,15 @@ function renderToday(){
   const item=r=>`<li class="row ${r.on?'done':''}" data-cat="${r.cat}">
     <button class="chk${r.id===lastPop?' pop':''}" ${r.chk} aria-pressed="${r.on}" aria-label="${r.on?'رجّعها':'خلصت'}" ${dis}>${CHECK}</button>
     <div class="body">${r.ttl===dayCat(r.cat)?'':`<span class="catlab"><span class="dot"></span>${dayCat(r.cat)}</span>`}<span class="ttl">${r.ttl===dayCat(r.cat)?'<span class="dot"></span>':''}${r.ttl}</span><span class="sub2">${r.sub}</span></div>
-    <div class="acts">${r.acts}${r.on||r.carry||!canWrite?'':`<button class="mini weak" data-skip="${r.id}" title="أجّلها لبكرة">لبكرة</button>`}</div></li>`;
+    <div class="acts">${r.acts}${r.on||r.carry||!canWrite||NO_POSTPONE.has(r.id)?'':`<button class="mini weak" data-skip="${r.id}" title="أجّلها لبكرة">لبكرة</button>`}</div></li>`;
   const groups=[['now','هلق',rows.filter(r=>r.id===nextId)],['rest','الباقي',rows.filter(r=>!r.on&&r.id!==nextId)],['done','خلص',rows.filter(r=>r.on)]];
   $('#today').innerHTML=groups.filter(g=>g[2].length).map(([id,label,list])=>{const ul=`<ul class="day">${list.map(item).join('')}</ul>`;
     /* finished lines fold away so the list stays short */
     return id==='done'?`<details class="fold grpfold" ${foldAttr('today-done',false)}><summary><h2 class="grp" data-g="done">${label}</h2><span class="note num">${list.length}</span></summary><div class="foldbody">${ul}</div></details>`
       :`<section class="grpbox"><h2 class="grp" data-g="${id}">${label}</h2>${ul}</section>`}).join('');
 }
+/* morning / evening / sleep adhkar are never postponed: tomorrow is a new day for them */
+const NO_POSTPONE=new Set(['sabah','masaa','nawm']);
 const DAYCAT={lang:BASIC?'دراستي':'لغات',code:'برمجة',deen:'ديني',read:'قراءة'};
 const dayCat=c=>DAYCAT[c]||CATS[c]||(/^h_/.test(c)?'عادة':'');
 const perDay=c=>Math.max(1,Math.ceil(Number(c.perDay)||1));
@@ -1245,6 +1249,16 @@ function renderHomeCards(){
   const g=state.weekGoal||{};
   if(g.week===wk&&g.text)parts.push(`<div class="nextout goalrow"><button class="chk${lastPop==='wgoal'?' pop':''}" data-wgoal="toggle" aria-pressed="${!!g.done}" aria-label="${esc(g.text)}" ${canWrite?'':'disabled'}>${CHECK}</button><span class="b"><small>هدف الأسبوع</small><b>${esc(g.text)}</b></span></div>`);
   if(dowOf(t)===5&&state.reviewSeen!==wk)parts.push(`<button class="nextout" type="button" data-view="summary"><span class="ic" style="background:var(--d-deen)">${ic('M4 19V9M10 19V5M16 19v-7M22 19H2')}</span><span class="b"><small>آخر يوم بالأسبوع</small><b>مراجعة أسبوعك جاهزة</b><small>شوف شو ماشي منيح وحط هدف الأسبوع الجاي</small></span></button>`);
+  /* in-app reminders: what is still open at this hour; «تمام» hides one for today (state.skip, never a miss) */
+  const hr=new Date().getHours(),dk=dkDay(t),sk=(state.skip||{})[t]||{};
+  const notes=[];
+  if(!dk.sabah&&hr>=5&&hr<15)notes.push(['n_sabah','أذكار الصباح','لسا ما قرأتها اليوم','deen']);
+  if(!dk.masaa&&hr>=16&&hr<23)notes.push(['n_masaa','أذكار المساء','وقتها هلق','deen']);
+  if(!dk.nawm&&hr>=21)notes.push(['n_nawm','أذكار النوم','قبل ما تنام','deen']);
+  if(hr>=18&&qOn(t)<qGoal())notes.push(['n_wird','ورد القرآن',`باقي ${qGoal()-qOn(t)} من ${qGoal()} صفحات`,'deen']);
+  const dueN=state.todos.filter(x=>!x.done&&x.due&&x.due<=t).length;
+  if(dueN)notes.push(['n_tasks','مهامك اليوم',dueN===1?'عندك مهمة مستحقة':`عندك ${dueN} مهام مستحقة`,'todo']);
+  notes.filter(n=>!sk[n[0]]).forEach(([id,ttl,sub,view])=>parts.unshift(`<div class="nextout note"><button type="button" class="b" data-view="${view}"><small>${ttl}</small><b>${sub}</b></button><button type="button" class="mini weak" data-skip="${id}" ${canWrite?'':'disabled'}>تمام</button></div>`));
   $('#homeCards').innerHTML=parts.join('');
 }
 
