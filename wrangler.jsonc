@@ -9,6 +9,8 @@
     "directory": "public",
     "run_worker_first": ["/api/*"]
   },
+  // Reminders: every 15 minutes (src/push.ts WINDOW must match).
+  "triggers": { "crons": ["*/15 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

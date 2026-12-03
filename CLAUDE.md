@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-01.
+Last updated: 2026-12-03.
 
 ## The owner and how to work with him
 
@@ -52,6 +52,9 @@ migrations/0001..0006  D1 schema (apply in order)
 docs/permissions.md    every rule, for people; keep in sync with the code
 scripts/build.py       app/x5-study.html → public/index.html (+ PWA head, X5_DEFAULT_PLAN='basic', script tags)
 src/board.ts           opt-in group ranking, weekly group goal, cheers; stats() computes totals from synced progress
+src/push.ts            Web Push reminders: API, VAPID + RFC 8291 encryption, the */15 cron (runReminders)
+public/push.js         the «التنبيهات» card at the end of الإعدادات (per device, opt-in)
+scripts/test_push.mjs  14 checks; run `npx wrangler dev --port 8787 --test-scheduled` (needs VAPID_JWK in .dev.vars)
 src/khatma.ts          shared khatma (30 parts to take and finish)
 public/khatma.js       the khatma block inside a group
 public/board.js        the "الترتيب" block inside a group
@@ -147,18 +150,20 @@ Rules that bite:
   Migration `0006`, `sw.js` v12. Checked locally (browser scripts + 46/25/44/72 server checks).
   **Shipped 2026-12-02**: remote migration `0006`, Worker deployed (`sw.js` v12), pushed, claude.ai artifact republished, offline copy rebuilt.
 
+- 2026-12-03 **Postpone + carry-over + reminders** (built + tested locally, not shipped). Tasks: «أجّل» (tomorrow / +2 days /
+  next week / date, counts `todo.pp`). Today rows: «لبكرة» hides for today via `state.skip` (never a miss). «من أمس» row
+  for a chosen-days habit missed yesterday. **Web Push**: migration `0007` (`push_subs`), `src/push.ts`, Cron `*/15`,
+  secret `VAPID_JWK`, `push.js`, `sw.js` v14. Kinds: adhkar 6:00/17:00/22:00, wird 20:00, tasks 8:00, exams 18:00 (only if
+  something is left, once per slot per day, device time zone). Tests 72+44+46+25+14 pass locally. The browser pane can't
+  grant notification permission, so the real subscribe step must be tried on his phone.
+
 ## Open / next
 
-- **NEXT (asked 2026-12-03, not started): postponing tasks + carry-over + notifications.**
-  1. Postpone a task: a "later" button on a task / Today row (tomorrow, in 2 days, next week, pick a date) that
-     moves `due` (tasks) or hides the item for today; remember how many times it was postponed.
-  2. Carry-over: whatever was not done yesterday shows on today's list as "from yesterday" (tasks with `due` < today
-     already do; add the same for daily items and habits that were due), with a one-tap "move to tomorrow" / "drop".
-     Must not break streaks: a postponed item is not a miss.
-  3. Notifications: needs a plan. Local reminders only work while the app is open; real ones need Web Push
-     (service worker `push` handler, VAPID keys as Worker secrets, a subscriptions table = new migration `0007`,
-     a Cloudflare Cron Trigger sending at the user's chosen times, and iOS only after "Add to Home Screen").
-     Ask for the times/kinds first (adhkar, wird, tasks due, exam days) and keep the opt-in per device.
+- (done 2026-12-03, see log) postpone, carry-over, notifications. Possible next: let him pick the reminder times
+  (fixed in `SLOTS` in `src/push.ts`), a "snooze" action on the notification, check on iPhone after Add to Home Screen.
+- **NOT SHIPPED YET (2026-12-03): needs `npx wrangler secret put VAPID_JWK` (value = the JWK in local `.dev.vars`), then
+  remote migration 0007, `wrangler deploy`, push, claude.ai artifact, offline copy.** Without the secret the Worker just
+  answers 503 on /api/push/key and the cron does nothing.
 
 - Ideas offered for DBN, not chosen yet: shared khatma, a weekly group goal, a "well done" button on the ranking.
 - Forgot-password: needs email sending (custom domain + Cloudflare Email, or Resend). Until then he can

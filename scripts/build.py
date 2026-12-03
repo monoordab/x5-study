@@ -39,6 +39,7 @@ tail = """
 <script src="board.js"></script>
 <script src="khatma.js"></script>
 <script src="admin.js"></script>
+<script src="push.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

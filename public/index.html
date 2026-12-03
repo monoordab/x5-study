@@ -401,6 +401,7 @@ form.add{display:grid;grid-template-columns:2fr 1.4fr 110px auto;gap:8px}
 .todos li+li{border-top:1px solid var(--line)}
 .todos li .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .todos li .tx{overflow-wrap:anywhere}
+.todos li .info.pp{margin-top:6px}.ppdate{background:var(--sunk,#272E38);color:inherit;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font:inherit}
 .todos li.done .tx{color:var(--muted);text-decoration:line-through}
 .todos li .info{font-size:.74rem;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .todos .late{color:var(--warn);font-weight:600}
@@ -1054,7 +1055,7 @@ const SALAH=[
 ];
 const salahFor=p=>SALAH.map((z,i)=>({i,h:z.h,text:z.t,n:(z.n3&&(p==='fajr'||p==='maghrib'))?z.n3:z.n,only:z.only})).filter(z=>!z.only||z.only.includes(p));
 const DHIKR_CHECKS=[['sabah','أذكار الصباح'],['masaa','أذكار المساء'],['fajr','بعد الفجر'],['dhuhr','بعد الظهر'],['asr','بعد العصر'],['maghrib','بعد المغرب'],['isha','بعد العشاء'],['nawm','أذكار النوم']];
-const fresh=()=>({habits:[],hlog:{},rest:{days:[]},freeze:{},exams:[],forest:[],weekGoal:{},sections:[],courses:[],todos:[],adhkar:{list:DHIKR_DEFAULT.map(x=>({...x})),day:{}},hifz:{pages:HIFZ_SEED(),oldN:2,newN:1,revN:5,rev:{date:'',pages:[]}},counts:{},checks:{},zad:{},start:'',books:[],log:{},goal:10,quran:{page:0,khatmat:0,goal:5},qlog:{},daily:{},cards:[],mins:{},reviews:0,times:{deen:'05:30',lang:'09:00',code:'16:00',read:'22:00'},cal:''});
+const fresh=()=>({habits:[],hlog:{},skip:{},rest:{days:[]},freeze:{},exams:[],forest:[],weekGoal:{},sections:[],courses:[],todos:[],adhkar:{list:DHIKR_DEFAULT.map(x=>({...x})),day:{}},hifz:{pages:HIFZ_SEED(),oldN:2,newN:1,revN:5,rev:{date:'',pages:[]}},counts:{},checks:{},zad:{},start:'',books:[],log:{},goal:10,quran:{page:0,khatmat:0,goal:5},qlog:{},daily:{},cards:[],mins:{},reviews:0,times:{deen:'05:30',lang:'09:00',code:'16:00',read:'22:00'},cal:''});
 let state=fresh();
 let db=null,ref=null,canWrite=true,saveTimer=null,useLocal=false,armedDel=null;
 let ttsApi=null,sampleApi=null,mcpApi=null;
@@ -1131,6 +1132,14 @@ function renderToday(){
       sub:(h.freq==='weekly'?`هالأسبوع ${habWeek(h,k)} من ${h.times}`:h.target>1?`${c} من ${h.target}`:'عادة')+(st>1?` · ${st} ${h.freq==='weekly'?'أسابيع':'ورا بعض'}`:''),
       acts:h.target>1&&!done?`<button class="step plus" data-hab="inc" data-id="${h.id}" ${dis}>+1</button>`:''});
   });
+  /* postponed for today: hidden, never counted as a miss (a streak only looks at what was recorded) */
+  const sk=(state.skip||{})[k]||{};
+  for(let i=rows.length-1;i>=0;i--)if(sk[rows[i].id]&&!rows[i].on)rows.splice(i,1);
+  /* carried over: a habit of a chosen day that was due yesterday, not done, not postponed, and isn't due again today */
+  const y=addDays(k,-1);
+  state.habits.filter(h=>h.freq==='days'&&h.days.includes(dowOf(y))&&!habDue(h,k)&&!habDone(h,y)&&!habDone(h,k)&&!bridge(y)&&!sk['y_'+h.id]).forEach(h=>{
+    rows.push({id:h.id,cat:h.id,on:false,carry:true,chk:`data-hab="chk" data-id="${h.id}"`,ttl:esc(h.name),sub:'من أمس · ما انعملت',
+      acts:`<button class="mini weak" data-skip="y_${h.id}" ${dis}>اتركها</button>`})});
   const n=rows.filter(r=>r.on).length,nextId=(rows.find(r=>!r.on)||{}).id;
   const d=new Date();
   $('#heroDate').textContent=d.toLocaleDateString('ar-SY-u-nu-latn',{weekday:'long',day:'numeric',month:'long'});
@@ -1145,7 +1154,7 @@ function renderToday(){
   const item=r=>`<li class="row ${r.on?'done':''}" data-cat="${r.cat}">
     <button class="chk${r.id===lastPop?' pop':''}" ${r.chk} aria-pressed="${r.on}" aria-label="${r.on?'رجّعها':'خلصت'}" ${dis}>${CHECK}</button>
     <div class="body">${r.ttl===dayCat(r.cat)?'':`<span class="catlab"><span class="dot"></span>${dayCat(r.cat)}</span>`}<span class="ttl">${r.ttl===dayCat(r.cat)?'<span class="dot"></span>':''}${r.ttl}</span><span class="sub2">${r.sub}</span></div>
-    <div class="acts">${r.acts}</div></li>`;
+    <div class="acts">${r.acts}${r.on||r.carry||!canWrite?'':`<button class="mini weak" data-skip="${r.id}" title="أجّلها لبكرة">لبكرة</button>`}</div></li>`;
   const groups=[['now','هلق',rows.filter(r=>r.id===nextId)],['rest','الباقي',rows.filter(r=>!r.on&&r.id!==nextId)],['done','خلص',rows.filter(r=>r.on)]];
   $('#today').innerHTML=groups.filter(g=>g[2].length).map(([id,label,list])=>{const ul=`<ul class="day">${list.map(item).join('')}</ul>`;
     /* finished lines fold away so the list stays short */
@@ -1432,12 +1441,12 @@ function renderAzkar(){
 }
 
 /* ---------- todos ---------- */
-let tdFilter='open';
+let tdFilter='open',ppOpen=null;
 const PRI={high:0,low:2};
 function sortTodos(a,b){return (a.done-b.done)||((a.due||'9999').localeCompare(b.due||'9999'))||((PRI[a.pri]??1)-(PRI[b.pri]??1))||(b.id>a.id?1:-1)}
 function todoRow(t,dis){const k=todayKey();const late=!t.done&&t.due&&t.due<k;const dueTxt=t.due?(t.due===k?'اليوم':t.due===addDays(k,1)?'بكرة':t.due):'';
   return `<li class="${t.done?'done':''}" data-swipe ${t.cat?`data-cat="${t.cat}"`:''}><button class="chk${t.id===lastPop?' pop':''}" data-td="toggle" data-id="${t.id}" aria-pressed="${!!t.done}" aria-label="${esc(t.text)}" ${dis}>${CHECK}</button>
-  <div class="body"><span class="tx">${esc(t.text)}</span><span class="info">${t.pri==='high'?'<span class="late">عاجل</span>':t.pri==='low'?'<span>على مهل</span>':''}${t.cat?`<span class="chip">${CATS[t.cat]}</span>`:''}${dueTxt?`<span class="${late?'late':''}">${late?'متأخرة · ':''}${dueTxt}</span>`:''}<button class="del ${armedDel==='td'+t.id?'armed':''}" data-td="del" data-id="${t.id}" ${dis}>${armedDel==='td'+t.id?'متأكد؟':'احذف'}</button></span></div></li>`}
+  <div class="body"><span class="tx">${esc(t.text)}</span><span class="info">${t.pri==='high'?'<span class="late">عاجل</span>':t.pri==='low'?'<span>على مهل</span>':''}${t.cat?`<span class="chip">${CATS[t.cat]}</span>`:''}${dueTxt?`<span class="${late?'late':''}">${late?'متأخرة · ':''}${dueTxt}</span>`:''}${t.pp?`<span>أُجّلت ${t.pp}×</span>`:''}${t.done?'':`<button class="mini weak" data-td="ppmenu" data-id="${t.id}" ${dis}>أجّل</button>`}<button class="del ${armedDel==='td'+t.id?'armed':''}" data-td="del" data-id="${t.id}" ${dis}>${armedDel==='td'+t.id?'متأكد؟':'احذف'}</button></span>${ppOpen===t.id?`<span class="info pp"><button class="mini" data-td="ppset" data-id="${t.id}" data-n="1">بكرة</button><button class="mini" data-td="ppset" data-id="${t.id}" data-n="2">بعد يومين</button><button class="mini" data-td="ppset" data-id="${t.id}" data-n="7">الأسبوع الجاي</button><input type="date" class="ppdate" data-ppdate="${t.id}" min="${addDays(k,1)}" aria-label="اختار تاريخ"></span>`:''}</div></li>`}
 function renderTodos(){
   const k=todayKey(),dis=canWrite?'':'disabled',T=state.todos;
   const open=T.filter(t=>!t.done),todayL=open.filter(t=>t.due&&t.due<=k);
@@ -1978,8 +1987,13 @@ document.addEventListener('click',e=>{
     else if(d.dk==='full'){const it=A.list.find(x=>x.id===d.id);if(it)day['c_'+d.id]=it.target}
     else if(d.dk==='del'){if(armedDel==='dk'+d.id){A.list=A.list.filter(x=>x.id!==d.id);armedDel=null}else{arm('dk'+d.id,renderAdhkar);return}}
     renderAdhkar();renderToday();renderBadges();save();return}
+  if(d.skip){const k=todayKey();state.skip[k]={...(state.skip[k]||{}),[d.skip]:true};
+    Object.keys(state.skip).forEach(x=>{if(x<addDays(k,-3))delete state.skip[x]});
+    renderToday();renderBadges();save();return}
   if(d.td){const T=state.todos,it=T.find(x=>x.id===d.id);
     if(d.td==='toggle'&&it){it.done=!it.done;it.doneAt=it.done?todayKey():'';lastPop=it.id;if(it.done)buzz(12)}
+    else if(d.td==='ppmenu'){ppOpen=ppOpen===d.id?null:d.id;renderTodos();renderToday();return}
+    else if(d.td==='ppset'&&it){it.due=addDays(todayKey(),Number(d.n));it.pp=(it.pp||0)+1;ppOpen=null}
     else if(d.td==='del'){if(armedDel==='td'+d.id){state.todos=T.filter(x=>x.id!==d.id);armedDel=null}else{arm('td'+d.id,renderTodos);return}}
     renderTodos();renderToday();renderBadges();save();return}
   if(d.t){const t=allTracks().find(x=>x.id===d.t);const before=state.counts[t.id]||0;state.counts[t.id]=Math.min(t.total,Math.max(0,before+Number(d.d)));
@@ -2001,6 +2015,9 @@ document.addEventListener('click',e=>{
 });
 $('#tmStart').addEventListener('click',tmStartPause);
 $('#tmStop').addEventListener('click',()=>tmFinish(false));
+document.addEventListener('change',e=>{const i=e.target.closest('[data-ppdate]');if(!i||!canWrite||!i.value)return;
+  const t=state.todos.find(x=>x.id===i.dataset.ppdate);if(!t||i.value<=todayKey())return;
+  t.due=i.value;t.pp=(t.pp||0)+1;ppOpen=null;renderTodos();renderToday();renderBadges();save()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tdf]');if(b){tdFilter=b.dataset.tdf;renderTodos()}});
 $('#tdAdd').addEventListener('submit',e=>{
   e.preventDefault();if(!canWrite)return;const text=$('#tdText').value.trim();if(!text)return;
@@ -2129,6 +2146,7 @@ function apply(d){
   if(!Array.isArray(state.sections))state.sections=[];
   if(!Array.isArray(state.habits))state.habits=[];
   if(!state.hlog||typeof state.hlog!=='object')state.hlog={};
+  if(!state.skip||typeof state.skip!=='object')state.skip={};
   if(!state.rest||!Array.isArray(state.rest.days))state.rest={days:[]};
   if(!state.freeze||typeof state.freeze!=='object')state.freeze={};
   if(!Array.isArray(state.exams))state.exams=[];
@@ -2176,6 +2194,7 @@ else (async()=>{
 <script src="board.js"></script>
 <script src="khatma.js"></script>
 <script src="admin.js"></script>
+<script src="push.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

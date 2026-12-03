@@ -110,6 +110,16 @@ The numbers are computed by the server from each member's synced progress (`src/
 
 Finished parts can't be given back. When all 30 are finished the khatma is marked complete (undoing a part reopens it).
 
+## التنبيهات (Web Push)
+
+- Opt-in per device, only for a signed-in, approved account. Each device row (`push_subs`) belongs to one account.
+- You can only read, test or remove subscriptions of your own device; someone else's endpoint answers "not found".
+- Only `https://` endpoints are accepted; at most 10 devices per account; kinds are limited to adhkar, wird, tasks, exams.
+- A Cron Trigger (every 15 minutes) reads the account's synced progress and sends only what is still left to do, once
+  per slot per day (6:00/17:00/22:00 adhkar, 20:00 wird, 8:00 tasks, 18:00 exams, in the device's time zone).
+- Messages are encrypted for the device (RFC 8291) and signed with VAPID; the private key is the Worker secret `VAPID_JWK`.
+- Dead subscriptions (404/410 from the push service) are deleted automatically.
+
 ## Accounts
 
 | Action | Who |

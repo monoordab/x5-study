@@ -3,6 +3,9 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  /** Web Push: P-256 private JWK as JSON (a Worker secret; .dev.vars locally). */
+  VAPID_JWK?: string;
+  VAPID_SUBJECT?: string;
 }
 
 export interface User {
