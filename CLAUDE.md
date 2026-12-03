@@ -150,7 +150,7 @@ Rules that bite:
   Migration `0006`, `sw.js` v12. Checked locally (browser scripts + 46/25/44/72 server checks).
   **Shipped 2026-12-02**: remote migration `0006`, Worker deployed (`sw.js` v12), pushed, claude.ai artifact republished, offline copy rebuilt.
 
-- 2026-12-03 **Postpone + carry-over + reminders** (built + tested locally, not shipped). Tasks: «أجّل» (tomorrow / +2 days /
+- 2026-12-03 **Postpone + carry-over + reminders** (shipped). Tasks: «أجّل» (tomorrow / +2 days /
   next week / date, counts `todo.pp`). Today rows: «لبكرة» hides for today via `state.skip` (never a miss). «من أمس» row
   for a chosen-days habit missed yesterday. **Web Push**: migration `0007` (`push_subs`), `src/push.ts`, Cron `*/15`,
   secret `VAPID_JWK`, `push.js`, `sw.js` v14. Kinds: adhkar 6:00/17:00/22:00, wird 20:00, tasks 8:00, exams 18:00 (only if
@@ -161,9 +161,8 @@ Rules that bite:
 
 - (done 2026-12-03, see log) postpone, carry-over, notifications. Possible next: let him pick the reminder times
   (fixed in `SLOTS` in `src/push.ts`), a "snooze" action on the notification, check on iPhone after Add to Home Screen.
-- **NOT SHIPPED YET (2026-12-03): needs `npx wrangler secret put VAPID_JWK` (value = the JWK in local `.dev.vars`), then
-  remote migration 0007, `wrangler deploy`, push, claude.ai artifact, offline copy.** Without the secret the Worker just
-  answers 503 on /api/push/key and the cron does nothing.
+- **Shipped 2026-12-03**: secret `VAPID_JWK` set, remote migration `0007`, Worker deployed (cron `*/15`), commit `430026e` pushed,
+  claude.ai artifact republished, offline copy rebuilt. Still to try: the real subscribe + test push on his phone.
 
 - Ideas offered for DBN, not chosen yet: shared khatma, a weekly group goal, a "well done" button on the ranking.
 - Forgot-password: needs email sending (custom domain + Cloudflare Email, or Resend). Until then he can
