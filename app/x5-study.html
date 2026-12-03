@@ -1051,7 +1051,7 @@ const setStatus=t=>{$('#status').textContent=t};
 function iso(d){const z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10)}
 const todayKey=()=>iso(new Date());
 function addDays(k,n){const d=new Date(k+'T00:00:00');d.setDate(d.getDate()+n);return iso(d)}
-function defaultStart(){return '2026-11-15'}
+function defaultStart(){return '2026-12-04'}
 function weekNo(){const ms=new Date()-new Date((state.start||defaultStart())+'T00:00:00');return ms<0?0:Math.floor(ms/86400000/7)+1}
 const currentPhase=w=>PHASES.find(p=>w>=p.from&&w<=p.to);
 const goal=()=>Math.max(1,Number(state.goal)||10);

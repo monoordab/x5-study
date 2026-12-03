@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-03.
+Last updated: 2026-12-03. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v15.
 
 ## The owner and how to work with him
 
