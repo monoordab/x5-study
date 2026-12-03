@@ -114,6 +114,15 @@ Rules that bite:
 
 ## Design
 
+**Button template (2026-12-03, use it for every new row/screen):**
+- One main call-to-action per screen/sheet: `.btn` (accent, full width, 44-48 px). Cancel = `.golink` under it.
+- Rows are `[check] [title + chips] [⋯]`. Chips are information only, never actions.
+- Everything secondary lives behind the row's `⋯` (`.more`, toggles `aria-expanded`), which opens a `.rowbar` under the row
+  with equal-width `.act` buttons in a fixed order: **primary/soft first (تعديل) → neutral (أجّل) → danger last (احذف, outlined,
+  turns solid "متأكد؟" on the first tap)**. Inline on the row only the actions you use all the time (steppers +1/+5, «اقرأ»).
+- Sizes: `.act` 40 px, `.more` 36 px, `.chk` 26 px; `.mini`/`.step` are for compact inline spots only.
+- Tasks: `todoRow` (moreTd/ppOpen). Today rows: `item` in `renderToday` (moreRow). Adhkar rows have no ⋯ (never postponed).
+
 - Identity "Night · Ink": near-black ground `#010309`, surfaces in even steps
   (`#091018` card → `#171D26` raised → `#272E38` sunk → `#464E58` line), coral `#FF6542` for actions,
   mint `#3EE0A6` for anything done. Light variant follows the system setting (its coral is darker, `#C23A1F`, for contrast).
@@ -154,7 +163,7 @@ Rules that bite:
   «من أمس» row for a chosen-days habit missed yesterday.
 
 - 2026-12-03 **Tasks are editable** (tap the title or «عدّل»: same sheet as new task) and have a note + repeat (daily/weekly/monthly:
-  ticking a repeating task creates its next turn once, `spawned`). `sw.js` v17. He wants the app used for real tasks and
+  ticking a repeating task creates its next turn once, `spawned`). `sw.js` v17; v18 = button template (see Design). He wants the app used for real tasks and
   scheduling: add what is missing (ideas: subtasks, time of day for a task, week view, tags).
 
 ## Open / next

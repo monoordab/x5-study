@@ -121,6 +121,18 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .mini{background:var(--soft);color:var(--accent-ink);padding:3px 10px;font-size:.8rem}
 .mini.on{background:var(--accent);color:var(--on-accent)}
 .mini.weak{background:none;color:var(--muted);font-weight:500}
+.act{min-height:40px;padding:0 14px;border:0;border-radius:12px;background:var(--sunk);color:var(--ink);font:inherit;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.act.soft{background:var(--soft);color:var(--accent-ink)}
+.act.danger{background:none;color:var(--warn);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--warn) 45%,transparent)}
+.act.danger.armed{background:var(--warn);color:var(--on-accent);box-shadow:none}
+.act:disabled{opacity:.4;cursor:default}
+.more{flex:none;width:36px;height:36px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:1.35rem;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer}
+.more[aria-expanded="true"]{background:var(--soft);color:var(--accent-ink)}
+.rowbar{flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;padding:2px 0 4px;align-items:center}
+.rowbar .act{flex:1 1 0;min-width:84px}
+.rowbar .lbl{flex-basis:100%;font-size:.76rem;color:var(--muted)}
+.rowbar input[type=date]{flex:1 1 140px;min-height:40px;background:var(--sunk);color:var(--ink);border:0;border-radius:12px;padding:0 10px;font:inherit}
+.row.open,.todos li.open{flex-wrap:wrap}
 .golink,.del,.addlink{border:0;background:none;padding:2px 0;font-size:.82rem;color:var(--muted)}
 .golink:hover,.addlink:hover{color:var(--accent)}
 .del{text-decoration:underline;text-decoration-color:var(--line);font-size:.78rem}
@@ -1145,10 +1157,12 @@ function renderToday(){
   try{const left=rows.length-n;if(navigator.setAppBadge)(left?navigator.setAppBadge(left):navigator.clearAppBadge()).catch(()=>{})}catch(_){}
   renderHomeCards();
   setTimeout(()=>{lastPop=null},60);
-  const item=r=>`<li class="row ${r.on?'done':''}" data-cat="${r.cat}">
+  const canMore=r=>!r.on&&!r.carry&&canWrite&&!NO_POSTPONE.has(r.id);
+  const item=r=>`<li class="row ${r.on?'done':''}${moreRow===r.id?' open':''}" data-cat="${r.cat}">
     <button class="chk${r.id===lastPop?' pop':''}" ${r.chk} aria-pressed="${r.on}" aria-label="${r.on?'رجّعها':'خلصت'}" ${dis}>${CHECK}</button>
     <div class="body">${r.ttl===dayCat(r.cat)?'':`<span class="catlab"><span class="dot"></span>${dayCat(r.cat)}</span>`}<span class="ttl">${r.ttl===dayCat(r.cat)?'<span class="dot"></span>':''}${r.ttl}</span><span class="sub2">${r.sub}</span></div>
-    <div class="acts">${r.acts}${r.on||r.carry||!canWrite||NO_POSTPONE.has(r.id)?'':`<button class="mini weak" data-skip="${r.id}" title="أجّلها لبكرة">لبكرة</button>`}</div></li>`;
+    <div class="acts">${r.acts}${canMore(r)?`<button class="more" data-more="${r.id}" aria-expanded="${moreRow===r.id}" aria-label="خيارات">⋯</button>`:''}</div>
+    ${moreRow===r.id&&canMore(r)?`<div class="rowbar"><button class="act" data-skip="${r.id}">أجّلها لبكرة</button></div>`:''}</li>`;
   const groups=[['now','هلق',rows.filter(r=>r.id===nextId)],['rest','الباقي',rows.filter(r=>!r.on&&r.id!==nextId)],['done','خلص',rows.filter(r=>r.on)]];
   $('#today').innerHTML=groups.filter(g=>g[2].length).map(([id,label,list])=>{const ul=`<ul class="day">${list.map(item).join('')}</ul>`;
     /* finished lines fold away so the list stays short */
@@ -1447,12 +1461,17 @@ function renderAzkar(){
 }
 
 /* ---------- todos ---------- */
-let tdFilter='open',ppOpen=null;
+let tdFilter='open',ppOpen=null,moreTd=null,moreRow=null;
 const PRI={high:0,low:2};
 function sortTodos(a,b){return (a.done-b.done)||((a.due||'9999').localeCompare(b.due||'9999'))||((PRI[a.pri]??1)-(PRI[b.pri]??1))||(b.id>a.id?1:-1)}
 function todoRow(t,dis){const k=todayKey();const late=!t.done&&t.due&&t.due<k;const dueTxt=t.due?(t.due===k?'اليوم':t.due===addDays(k,1)?'بكرة':t.due):'';
-  return `<li class="${t.done?'done':''}" data-swipe ${t.cat?`data-cat="${t.cat}"`:''}><button class="chk${t.id===lastPop?' pop':''}" data-td="toggle" data-id="${t.id}" aria-pressed="${!!t.done}" aria-label="${esc(t.text)}" ${dis}>${CHECK}</button>
-  <div class="body"><button type="button" class="tx" data-td="edit" data-id="${t.id}" ${dis}>${esc(t.text)}</button>${t.note?`<span class="tdnote">${esc(t.note)}</span>`:''}<span class="info">${t.rep?`<span>🔁 ${{daily:'كل يوم',weekly:'كل أسبوع',monthly:'كل شهر'}[t.rep]||''}</span>`:''}${t.pri==='high'?'<span class="late">عاجل</span>':t.pri==='low'?'<span>على مهل</span>':''}${t.cat?`<span class="chip">${CATS[t.cat]}</span>`:''}${dueTxt?`<span class="${late?'late':''}">${late?'متأخرة · ':''}${dueTxt}</span>`:''}${t.pp?`<span>أُجّلت ${t.pp}×</span>`:''}<button class="mini weak" data-td="edit" data-id="${t.id}" ${dis}>عدّل</button>${t.done?'':`<button class="mini weak" data-td="ppmenu" data-id="${t.id}" ${dis}>أجّل</button>`}<button class="del ${armedDel==='td'+t.id?'armed':''}" data-td="del" data-id="${t.id}" ${dis}>${armedDel==='td'+t.id?'متأكد؟':'احذف'}</button></span>${ppOpen===t.id?`<span class="info pp"><button class="mini" data-td="ppset" data-id="${t.id}" data-n="1">بكرة</button><button class="mini" data-td="ppset" data-id="${t.id}" data-n="2">بعد يومين</button><button class="mini" data-td="ppset" data-id="${t.id}" data-n="7">الأسبوع الجاي</button><input type="date" class="ppdate" data-ppdate="${t.id}" min="${addDays(k,1)}" aria-label="اختار تاريخ"></span>`:''}</div></li>`}
+  const open=moreTd===t.id,del=armedDel==='td'+t.id;
+  const bar=!open?'':ppOpen===t.id
+    ?`<div class="rowbar"><span class="lbl">أجّلها لـ</span><button class="act soft" data-td="ppset" data-id="${t.id}" data-n="1" ${dis}>بكرة</button><button class="act soft" data-td="ppset" data-id="${t.id}" data-n="2" ${dis}>بعد يومين</button><button class="act soft" data-td="ppset" data-id="${t.id}" data-n="7" ${dis}>الأسبوع الجاي</button><input type="date" data-ppdate="${t.id}" min="${addDays(k,1)}" aria-label="اختار تاريخ"><button class="act" data-td="ppmenu" data-id="${t.id}">رجوع</button></div>`
+    :`<div class="rowbar"><button class="act soft" data-td="edit" data-id="${t.id}" ${dis}>تعديل</button>${t.done?'':`<button class="act" data-td="ppmenu" data-id="${t.id}" ${dis}>أجّل</button>`}<button class="act danger ${del?'armed':''}" data-td="del" data-id="${t.id}" ${dis}>${del?'متأكد؟':'احذف'}</button></div>`;
+  return `<li class="${t.done?'done':''}${open?' open':''}" data-swipe ${t.cat?`data-cat="${t.cat}"`:''}><button class="chk${t.id===lastPop?' pop':''}" data-td="toggle" data-id="${t.id}" aria-pressed="${!!t.done}" aria-label="${esc(t.text)}" ${dis}>${CHECK}</button>
+  <div class="body"><button type="button" class="tx" data-td="edit" data-id="${t.id}" ${dis}>${esc(t.text)}</button>${t.note?`<span class="tdnote">${esc(t.note)}</span>`:''}<span class="info">${t.pri==='high'?'<span class="late">عاجل</span>':t.pri==='low'?'<span>على مهل</span>':''}${t.cat?`<span class="chip">${CATS[t.cat]}</span>`:''}${t.rep?`<span>🔁 ${{daily:'كل يوم',weekly:'كل أسبوع',monthly:'كل شهر'}[t.rep]||''}</span>`:''}${dueTxt?`<span class="${late?'late':''}">${late?'متأخرة · ':''}${dueTxt}</span>`:''}${t.pp?`<span>أُجّلت ${t.pp}×</span>`:''}</span></div>
+  <button class="more" data-td="more" data-id="${t.id}" aria-expanded="${open}" aria-label="خيارات" ${dis}>⋯</button>${bar}</li>`}
 function renderTodos(){
   const k=todayKey(),dis=canWrite?'':'disabled',T=state.todos;
   const open=T.filter(t=>!t.done),todayL=open.filter(t=>t.due&&t.due<=k);
@@ -2015,15 +2034,17 @@ document.addEventListener('click',e=>{
     else if(d.dk==='full'){const it=A.list.find(x=>x.id===d.id);if(it)day['c_'+d.id]=it.target}
     else if(d.dk==='del'){if(armedDel==='dk'+d.id){A.list=A.list.filter(x=>x.id!==d.id);armedDel=null}else{arm('dk'+d.id,renderAdhkar);return}}
     renderAdhkar();renderToday();renderBadges();save();return}
-  if(d.skip){const k=todayKey();state.skip[k]={...(state.skip[k]||{}),[d.skip]:true};
+  if(d.more){moreRow=moreRow===d.more?null:d.more;renderToday();return}
+  if(d.skip){moreRow=null;const k=todayKey();state.skip[k]={...(state.skip[k]||{}),[d.skip]:true};
     Object.keys(state.skip).forEach(x=>{if(x<addDays(k,-3))delete state.skip[x]});
     renderToday();renderBadges();save();return}
   if(d.td){const T=state.todos,it=T.find(x=>x.id===d.id);
-    if(d.td==='edit'){openTd(d.id);return}
+    if(d.td==='edit'){moreTd=null;ppOpen=null;openTd(d.id);renderTodos();renderToday();return}
     if(d.td==='toggle'&&it){it.done=!it.done;it.doneAt=it.done?todayKey():'';lastPop=it.id;if(it.done)buzz(12);
       if(it.done&&it.rep&&!it.spawned){it.spawned=true;T.push({id:'t'+Date.now().toString(36)+'r',text:it.text,cat:it.cat||'',pri:it.pri||'',due:nextTurn(it),rep:it.rep,note:it.note||'',done:false})}}
+    else if(d.td==='more'){moreTd=moreTd===d.id?null:d.id;ppOpen=null;renderTodos();renderToday();return}
     else if(d.td==='ppmenu'){ppOpen=ppOpen===d.id?null:d.id;renderTodos();renderToday();return}
-    else if(d.td==='ppset'&&it){it.due=addDays(todayKey(),Number(d.n));it.pp=(it.pp||0)+1;ppOpen=null}
+    else if(d.td==='ppset'&&it){it.due=addDays(todayKey(),Number(d.n));it.pp=(it.pp||0)+1;ppOpen=null;moreTd=null}
     else if(d.td==='del'){if(armedDel==='td'+d.id){state.todos=T.filter(x=>x.id!==d.id);armedDel=null}else{arm('td'+d.id,renderTodos);return}}
     renderTodos();renderToday();renderBadges();save();return}
   if(d.t){const t=allTracks().find(x=>x.id===d.t);const before=state.counts[t.id]||0;state.counts[t.id]=Math.min(t.total,Math.max(0,before+Number(d.d)));
@@ -2047,7 +2068,7 @@ $('#tmStart').addEventListener('click',tmStartPause);
 $('#tmStop').addEventListener('click',()=>tmFinish(false));
 document.addEventListener('change',e=>{const i=e.target.closest('[data-ppdate]');if(!i||!canWrite||!i.value)return;
   const t=state.todos.find(x=>x.id===i.dataset.ppdate);if(!t||i.value<=todayKey())return;
-  t.due=i.value;t.pp=(t.pp||0)+1;ppOpen=null;renderTodos();renderToday();renderBadges();save()});
+  t.due=i.value;t.pp=(t.pp||0)+1;ppOpen=null;moreTd=null;renderTodos();renderToday();renderBadges();save()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tdf]');if(b){tdFilter=b.dataset.tdf;renderTodos()}});
 $('#tdAdd').addEventListener('submit',e=>{
   e.preventDefault();if(!canWrite)return;const text=$('#tdText').value.trim();if(!text)return;
