@@ -270,6 +270,8 @@ export async function prepareAccountDeletion(env: Env, userId: string): Promise<
   ).bind(userId).all<{ id: string; name: string; members: number }>();
   const shared = results.filter(g => g.members > 1);
   if (shared.length) return fail(409, 'owns_groups', `سلّم ملكية هالمجموعات أو احذفها أول: ${shared.map(g => g.name).join('، ')}`);
-  for (const g of results) await env.DB.prepare('DELETE FROM groups WHERE id = ?').bind(g.id).run();
+  for (const g of results) {
+    await env.DB.prepare('DELETE FROM groups WHERE id = ?').bind(g.id).run();
+  }
   return null;
 }

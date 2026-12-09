@@ -9,21 +9,23 @@ The app only hides what you are not allowed to do; the server refuses it anyway.
 | Role | Who | How you get it |
 |---|---|---|
 | `superadmin` | the app owner only | set directly in the database; there is no API that grants it |
-| `user` | everyone else | default at sign-up |
+| `user` | everyone else | created by the superadmin |
 
 Nobody can change their own or anyone else's account role through the app.
 
-## New accounts wait for approval
+## Account creation and passwords
 
-A new account is created **waiting**. Until the app owner approves it in "الإدارة", it can only read and edit its own
-profile, change its password or delete itself; everything else (groups, invites, sync) is refused with `pending_approval`.
-The app still works on that device offline, and what was done is uploaded after approval.
+Public self-sign-up is closed. The superadmin creates and approves accounts in "الإدارة" and sets an initial password.
+Passwords are stored as salted PBKDF2 hashes; the superadmin can set a new password, which revokes all sessions for that user.
+Any older waiting accounts still need approval or rejection as before.
 
 | Action | Who |
 |---|---|
 | Approve a waiting account | superadmin only |
 | Reject a waiting account (deletes it) | superadmin only; an approved account can't be rejected, only switched off |
 | Approve yourself | nobody |
+| Create a new account | superadmin only; immediately approved |
+| Reset another user's password | superadmin only; never another superadmin |
 
 ## Group roles (per group)
 
@@ -39,7 +41,7 @@ The app still works on that device offline, and what was done is uploaded after 
 |---|---|---|---|---|
 | See the group, members' names and colours | yes | yes | yes | no |
 | See members' emails | no | no | no | no |
-| See anyone's personal progress | no | no | no | no |
+| See anyone's full plan, tasks or notes | no | no | no | no |
 | Rename the group | no | yes | yes | no |
 | Create / revoke invite links | no | yes | yes | no |
 | Remove a **member** | no | yes | yes | no |
@@ -87,6 +89,53 @@ plans you answered "no" to and cancelled ones.
 
 The numbers are computed by the server from each member's synced progress (`src/board.ts`).
 
+## برنامج العيلة
+
+The family workspace uses a private group as its invitation boundary. A family member has a separate account and keeps their
+personal plan private. Owners and admins can invite members, assign family tasks, edit them and delete them. Every member can
+see only the tasks assigned to them; they can mark those tasks done or reopen them, but cannot change the title, assignee or due date.
+Owners and admins can see the assigned tasks and their completion state.
+
+| Action | member | admin | owner |
+|---|---|---|---|
+| Read or edit own education profile | yes | yes | yes |
+| Choose whether to share own profile and weekly study summary | yes, for self only | yes, for self only | yes, for self only |
+| See a member's profile and weekly summary | only when that member opted in | only when that member opted in | only when that member opted in |
+| Record personal daily study progress | yes, for self only | yes, for self only | yes, for self only |
+| Choose whether to share daily study details with managers | yes, for self only | yes, for self only | yes, for self only |
+| See a member's daily study details | only when that member opted in | only when that member opted in | only when that member opted in |
+| Earn a lasting star | one per one-off task, or each routine/day completed | same | same |
+| See a member's private plan, task titles, notes, books or course data | no | no | no |
+| Assign, edit or delete a one-off or recurring family task | no | yes | yes |
+| Change an assigned task between upcoming, in progress and done | own assignments only | any family assignment | any family assignment |
+| Check or reopen task steps | own assignments only | any family assignment | any family assignment |
+| View the family week and filter by member or subject | own assignments only | all family tasks | all family tasks |
+| View the weekly family report | no | yes | yes |
+| Choose own in-app reminder time | yes | yes | yes |
+| List study material names in this family space | yes | yes | yes |
+| Add a study material name | yes | yes | yes |
+| Delete a material name | own entries only | any entry | any entry |
+
+Turning off weekly-summary sharing immediately hides that member's education profile and summary from other family members. Daily
+study details use separate consent; the member can see their own log, while admins and owners see only entries from members who opted in.
+Turning off daily sharing hides prior entries from managers without deleting them. The summary contains
+only totals: active days, focus minutes, course count, open and overdue personal tasks, and upcoming exam count. The server never
+returns the member's personal task titles or notes through the family API. Family-assigned tasks are separate from that private plan.
+
+Recurring routines may be daily or on selected weekdays. Members see only routines assigned to them, and can check off only
+the routines scheduled for the current day. A one-off task earns one lasting star; a routine earns at most one star per member
+per scheduled day, even if it is checked off more than once. Reopening today's routine removes its check-in but does not erase
+the earned star.
+
+Family tasks can be categorized as a general task, assignment/project, exam, or habit. One-off tasks use upcoming, in-progress,
+and done states; recurring habits use daily check-ins. Managers may add up to 12 steps to an assigned task. Weekly reports show
+assigned task totals, overdue counts, routine check-ins, and daily study totals only for members who enabled daily-log sharing.
+Reminder time and enablement are private account preferences. In-app reminders appear while the site is open; they do not send
+push notifications.
+
+Study material names and subjects are visible to all members of that family space. Each member can delete names they added;
+family owners and admins can delete any entry. Actual documents are stored and organised separately by the family.
+
 ### Weekly group goal and cheers (part of the ranking)
 
 | Rule | |
@@ -127,7 +176,13 @@ Finished parts can't be given back. When all 30 are finished the khatma is marke
 | Delete own account (asks for the password) | the account itself; a group owner must hand over or delete their groups first |
 | Delete or change another person's account | nobody |
 | Switch an account off (it can't sign in) | superadmin only; never another superadmin or themselves |
+| See last activity and weekly totals for Quran pages, morning/evening adhkar, and active days | superadmin only |
+| See another person's study notes, task titles, or private plan | nobody through the admin dashboard |
 | Personal study plan | private to each account; new accounts start with an empty plan, not the owner's program |
+
+New basic plans include the default adhkar list and a two-page Quran daily target, which each user can increase. The admin
+dashboard shows only aggregate religious and activity totals. Detailed daily study notes are visible to family managers only
+after the member turns on the separate daily-log sharing option.
 
 ## Limits
 

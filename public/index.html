@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>X5 Plan</title>
 <meta name="description" content="برنامج الدراسة اليومي: لغات، برمجة، ديني، وقراءة">
-<meta name="theme-color" content="#010309">
+<meta name="theme-color" content="#080D18">
 <link rel="manifest" href="manifest.webmanifest">
 <script>window.X5_DEFAULT_PLAN='basic'</script>
 <link rel="icon" type="image/png" href="icons/favicon.png">
@@ -18,29 +18,29 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400&family=Rubik:wght@400;500;700;800&display=swap">
 <style>
-/* Layout: five sections (اليوم، دراستي، ديني، DBN، المزيد) in a bottom bar on phones and a side bar on wide screens.
+/* Layout: five sections (اليوم، دراستي، ديني، العيلة، المزيد) in a bottom bar on phones and a side bar on wide screens.
    Each section is split by pill sub-tabs; one main action button per screen. Flat cards, one accent. */
-/* Identity "Night · Ink": dark-first. Near-black ground with blue-grey surfaces in even steps, coral for actions, mint for anything done. */
+/* X5 identity: deep midnight navy, warm paper light theme, ember coral actions and clear teal progress. */
 :root{
-  --bg:#010309; --surface:#091018; --raised:#171D26; --sunk:#272E38; --ink:#F1F6FC; --muted:#B1BFD1; --faint:#889AB1; --line:#464E58;
-  --accent:#FF6542; --soft:#1E2530; --on-accent:#010309; --accent-ink:#FF9A80;
-  --done:#3EE0A6; --ok:#3EE0A6; --warn:#FFB15C;
-  --d-lang:#3EE0A6; --d-code:#8C9BFF; --d-deen:#FFC857; --d-read:#FF8FAB; --d-todo:#FF6542;
+  --bg:#080D18; --surface:#101827; --raised:#192438; --sunk:#222F44; --ink:#F6F5F1; --muted:#C0C9D7; --faint:#9AA9BD; --line:#39475B;
+  --accent:#FF7657; --soft:#30232B; --on-accent:#19131A; --accent-ink:#FFAA91;
+  --done:#57D9B0; --ok:#57D9B0; --warn:#FFC16B;
+  --d-lang:#57D9B0; --d-code:#A5AEFF; --d-deen:#F5C96B; --d-read:#F29DB7; --d-todo:#FF7657;
   --display:"Rubik","Segoe UI",Tahoma,system-ui,sans-serif;
   --body:"Rubik","Segoe UI",Tahoma,system-ui,sans-serif;
   --quran:"Amiri","Traditional Arabic","Rubik",serif;
   --r:14px; color-scheme:dark;
 }
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
-  --bg:#E6E9F5; --surface:#FFFFFF; --raised:#F1F3FA; --sunk:#DCE0F2; --ink:#0B0E24; --muted:#454B78; --faint:#5F6596; --line:#C5CAE4;
-  --accent:#C23A1F; --soft:#FFDCD2; --on-accent:#FFFFFF; --accent-ink:#A92F14;
-  --done:#0E9C74; --ok:#0E9C74; --warn:#B4541A;
-  --d-lang:#0E9C74; --d-code:#4B55C9; --d-deen:#C28A0E; --d-read:#C2477A; --d-todo:#E5482A; color-scheme:light}}
+  --bg:#F3F0E8; --surface:#FFFEFA; --raised:#F7F4EC; --sunk:#EAE5D9; --ink:#182436; --muted:#48576A; --faint:#647286; --line:#D3CCBE;
+  --accent:#C94F35; --soft:#F8E3DB; --on-accent:#FFFFFF; --accent-ink:#A43D29;
+  --done:#087B61; --ok:#087B61; --warn:#9A570D;
+  --d-lang:#087B61; --d-code:#4C56B3; --d-deen:#9B6B06; --d-read:#A53860; --d-todo:#C94F35; color-scheme:light}}
 :root[data-theme="light"]{
-  --bg:#E6E9F5; --surface:#FFFFFF; --raised:#F1F3FA; --sunk:#DCE0F2; --ink:#0B0E24; --muted:#454B78; --faint:#5F6596; --line:#C5CAE4;
-  --accent:#C23A1F; --soft:#FFDCD2; --on-accent:#FFFFFF; --accent-ink:#A92F14;
-  --done:#0E9C74; --ok:#0E9C74; --warn:#B4541A;
-  --d-lang:#0E9C74; --d-code:#4B55C9; --d-deen:#C28A0E; --d-read:#C2477A; --d-todo:#E5482A; color-scheme:light}
+  --bg:#F3F0E8; --surface:#FFFEFA; --raised:#F7F4EC; --sunk:#EAE5D9; --ink:#182436; --muted:#48576A; --faint:#647286; --line:#D3CCBE;
+  --accent:#C94F35; --soft:#F8E3DB; --on-accent:#FFFFFF; --accent-ink:#A43D29;
+  --done:#087B61; --ok:#087B61; --warn:#9A570D;
+  --d-lang:#087B61; --d-code:#4C56B3; --d-deen:#9B6B06; --d-read:#A53860; --d-todo:#C94F35; color-scheme:light}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 :root{--c:var(--accent);--cs:var(--soft)}
@@ -179,8 +179,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .nextout .b small{color:var(--muted);font-size:.78rem}
 .nextout .b b{overflow-wrap:anywhere}
 .grpbox{display:flex;flex-direction:column;gap:8px}
-#today,#nextOuting{display:flex;flex-direction:column;gap:18px}
-#nextOuting:empty{display:none}
+#today,#familyAlerts{display:flex;flex-direction:column;gap:18px}
+#familyAlerts:empty{display:none}
 .grp{display:flex;align-items:center;gap:8px;font-size:.95rem}
 .grp::before{content:"";width:14px;height:14px;box-sizing:border-box;border-radius:50%;border:3px solid var(--muted)}
 .grp[data-g="now"]::before{border-color:var(--accent)}
@@ -488,7 +488,7 @@ form.add{display:grid;grid-template-columns:2fr 1.4fr 110px auto;gap:8px}
   <div class="navitem"><button class="tab" role="tab" data-sec="home" id="tab-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM8 12l3 3 5-6"/></svg><span>اليوم</span></button><div class="navsubs"><button data-view="home">يومي</button><button data-view="todo">مهامي</button><button data-view="habits">عاداتي</button><button data-view="summary">ملخّصي</button></div></div>
   <div class="navitem"><button class="tab" role="tab" data-sec="study" id="tab-study"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a3 3 0 013-2h13v15H7a3 3 0 00-3 3zM4 5v16"/></svg><span>دراستي</span></button><div class="navsubs" id="studyNav"></div></div>
   <div class="navitem"><button class="tab" role="tab" data-sec="deen" id="tab-deen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></svg><span>ديني</span></button><div class="navsubs"><button data-subgo="deen:wird">الورد</button><button data-subgo="deen:hifz">الحفظ</button><button data-subgo="deen:adhkar">الأذكار</button><button data-subgo="deen:zad">زاد</button></div></div>
-  <div class="navitem" hidden><button class="tab" role="tab" data-sec="groups" id="tab-groups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 4a4 4 0 010 7M18 14a7 7 0 014 7"/></svg><span>DBN</span></button></div>
+  <div class="navitem" hidden><button class="tab" role="tab" data-sec="groups" id="tab-groups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 4a4 4 0 010 7M18 14a7 7 0 014 7"/></svg><span>العيلة</span></button></div>
   <div class="navitem"><button class="tab" role="tab" data-sec="more" id="tab-tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" style="stroke-width:3.6"/></svg><span>المزيد</span></button></div>
 </nav>
 <div class="secsubs" id="secSubs" role="tablist" aria-label="أقسام فرعية" hidden></div>
@@ -501,7 +501,7 @@ form.add{display:grid;grid-template-columns:2fr 1.4fr 110px auto;gap:8px}
     <span class="meta" id="weekPill"></span>
   </div>
   <div id="homeCards"></div>
-  <div id="nextOuting"></div>
+  <div id="familyAlerts"></div>
   <div id="today"></div>
   <div class="list todostrip" id="todayTodos" hidden></div>
 </div>
@@ -594,7 +594,7 @@ form.add{display:grid;grid-template-columns:2fr 1.4fr 110px auto;gap:8px}
         <span class="label">ورد اليوم</span>
         <span class="big" id="qToday">0</span>
         <div class="bar"><i id="qTodayBar" style="width:0"></i></div>
-        <label class="goal" for="qGoal">الورد <input id="qGoal" type="number" min="1" max="604" value="5"> صفحة باليوم</label>
+        <label class="goal" for="qGoal">الورد <input id="qGoal" type="number" min="1" max="604" value="2"> صفحة باليوم</label>
       </div>
       <div class="stat">
         <span class="label">وين وصلت</span>
@@ -1080,7 +1080,7 @@ const SALAH=[
 ];
 const salahFor=p=>SALAH.map((z,i)=>({i,h:z.h,text:z.t,n:(z.n3&&(p==='fajr'||p==='maghrib'))?z.n3:z.n,only:z.only})).filter(z=>!z.only||z.only.includes(p));
 const DHIKR_CHECKS=[['sabah','أذكار الصباح'],['masaa','أذكار المساء'],['fajr','بعد الفجر'],['dhuhr','بعد الظهر'],['asr','بعد العصر'],['maghrib','بعد المغرب'],['isha','بعد العشاء'],['nawm','أذكار النوم']];
-const fresh=()=>({habits:[],hlog:{},skip:{},rest:{days:[]},freeze:{},exams:[],forest:[],weekGoal:{},sections:[],courses:[],todos:[],adhkar:{list:DHIKR_DEFAULT.map(x=>({...x})),day:{}},hifz:{pages:HIFZ_SEED(),oldN:2,newN:1,revN:5,rev:{date:'',pages:[]}},counts:{},checks:{},zad:{},start:'',books:[],log:{},goal:10,quran:{page:0,khatmat:0,goal:5},qlog:{},daily:{},cards:[],mins:{},reviews:0,times:{deen:'05:30',lang:'09:00',code:'16:00',read:'22:00'},cal:''});
+const fresh=()=>({habits:[],hlog:{},skip:{},rest:{days:[]},freeze:{},exams:[],forest:[],weekGoal:{},sections:[],courses:[],todos:[],adhkar:{list:DHIKR_DEFAULT.map(x=>({...x})),day:{}},hifz:{pages:HIFZ_SEED(),oldN:2,newN:1,revN:5,rev:{date:'',pages:[]}},counts:{},checks:{},zad:{},start:'',books:[],log:{},goal:10,quran:{page:0,khatmat:0,goal:2},qlog:{},daily:{},cards:[],mins:{},reviews:0,times:{deen:'05:30',lang:'09:00',code:'16:00',read:'22:00'},cal:''});
 let state=fresh();
 let db=null,ref=null,canWrite=true,saveTimer=null,useLocal=false,armedDel=null;
 let ttsApi=null,sampleApi=null,mcpApi=null;
@@ -1096,7 +1096,7 @@ function weekNo(){const ms=new Date()-new Date((state.start||defaultStart())+'T0
 const currentPhase=w=>PHASES.find(p=>w>=p.from&&w<=p.to);
 const goal=()=>Math.max(1,Number(state.goal)||10);
 const pagesOn=k=>Number(state.log[k]||0);
-const qGoal=()=>Math.max(1,Number(state.quran.goal)||5);
+const qGoal=()=>Math.max(1,Number(state.quran.goal)||2);
 const qOn=k=>Number(state.qlog[k]||0);
 const doneOn=k=>Object.values(state.daily[k]||{}).filter(Boolean).length;
 const minsOn=(k,c)=>Number((state.mins[k]||{})[c]||0);
@@ -1143,6 +1143,10 @@ function renderToday(){
     rows.splice(rows.findIndex(r=>r.id==='code'),1);
     rows[1].sub=`الورد ${qt}/${qGoal()} صفحة`+(Object.keys(state.hifz.pages).length?` · حفظ ومراجعة: باقي ${hl} صفحة`:'');
     if(!cs.length&&state.courses.some(c=>isSec(c.cat)))rows.splice(rows.findIndex(r=>r.id==='lang'),1);
+    if(!cs.length)rows.splice(rows.findIndex(r=>r.id==='lang'),1);
+    if(!state.books.length)rows.splice(rows.findIndex(r=>r.id==='read'),1);
+    rows[1].sub=`الورد ${qt}/${qGoal()} صفحة`;
+    rows[1].acts=`<button class="step plus" data-q="1" ${dis}>+1</button><button class="step plus" data-q="5" ${dis}>+5</button>`;
   }
   /* every section the user made, once it has courses, gets its own line */
   const own=state.sections.map(s=>{const L=state.courses.filter(c=>c.cat===s.id);if(!L.length)return null;
@@ -1174,6 +1178,9 @@ function renderToday(){
   $('#dayBar').style.width=(n/rows.length*100)+'%';
   const everything=rows.length>0&&n===rows.length;if(lastAll===false&&everything)celebrate();lastAll=everything;
   try{const left=rows.length-n;if(navigator.setAppBadge)(left?navigator.setAppBadge(left):navigator.clearAppBadge()).catch(()=>{})}catch(_){}
+  const emptyBasicCards=BASIC&&!state.cards.length;
+  document.querySelector('[data-fold="fc"]')?.toggleAttribute('hidden',emptyBasicCards);
+  document.querySelector('[data-scroll="fcArea"]')?.toggleAttribute('hidden',emptyBasicCards);
   renderHomeCards();
   setTimeout(()=>{lastPop=null},60);
   const canMore=r=>!r.on&&!r.carry&&canWrite&&!NO_POSTPONE.has(r.id);
@@ -1746,7 +1753,7 @@ function renderAll(){
 /* Every screen is a .view; each belongs to one of the five sections. public/*.js add their own views
    (groups, outing, admin) and talk to the page through window.X5Nav and the 'x5-view' event. */
 const SEC_OF={home:'home',todo:'home',habits:'home',summary:'home',exams:'study',lang:'study',code:'study',read:'study',deen:'deen',groups:'groups',outing:'groups',more:'more',tools:'more',admin:'more'};
-const SEC_TITLE={home:'اليوم',study:'دراستي',deen:'ديني',groups:'DBN',more:'المزيد'};
+const SEC_TITLE={home:'اليوم',study:'دراستي',deen:'ديني',groups:'العيلة',more:'المزيد'};
 const studySubs=()=>[['lang',BASIC?'كورساتي':'لغات'],...(BASIC?[]:[['code','برمجة']]),...state.sections.map(s=>[s.id,CATS[s.id]]),['exams','امتحانات'],['read','قراءة']];
 const HOME_SUBS=[['home','يومي'],['todo','مهامي'],['habits','عاداتي'],['summary','ملخّصي']];
 const secOf=v=>isSec(v)?'study':SEC_OF[v];
@@ -2274,9 +2281,7 @@ else (async()=>{
 
 <script src="sync.js"></script>
 <script src="groups.js"></script>
-<script src="outings.js"></script>
-<script src="board.js"></script>
-<script src="khatma.js"></script>
+<script src="family.js"></script>
 <script src="admin.js"></script>
 <script src="share.js"></script>
 <script>

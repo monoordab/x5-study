@@ -1,4 +1,4 @@
-/* X5 Plan — "DBN": groups, invite links, members and roles.
+/* X5 Plan — family spaces, invite links and membership.
  * Every action is checked again by the server (src/groups.ts); the rules here only decide which buttons to show.
  * Needs sync.js (window.X5Account) loaded first.
  */
@@ -64,7 +64,7 @@
   }
   async function loadDetail(id) {
     const r = await A.api('GET', 'groups/' + id);
-    if (!r.ok) { detail = null; current = null; msg = r.data.message || 'ما قدرت افتح المجموعة.'; return; }
+    if (!r.ok) { detail = null; current = null; msg = r.data.message || 'ما قدرت افتح مساحة العيلة.'; return; }
     detail = r.data;
     invites = [];
     if (can(detail.myRole, 'invite')) {
@@ -87,15 +87,15 @@
     setAction(null);
     const me = A.me;
     if (!me.email) {
-      view.innerHTML = `<div class="card g-hero"><h2>DBN</h2><p class="muted">اعمل مجموعة لولاد عمك أو أصحابك، وابعتلهم رابط دعوة. تقدمك الشخصي بيضل خاص فيك.</p>
-        ${joinCode ? '<p>عندك دعوة لمجموعة. سجّل دخول أو اعمل حساب لتنضم.</p>' : ''}
+      view.innerHTML = `<div class="card g-hero"><h2>برنامج العيلة</h2><p class="muted">اعمل مساحة للعيلة، وخلي كل فرد يضيف مرحلته ومواده، ويشارك ملخص تقدّمه بإذنه. الملفات اللي تترفع هون بتكون متاحة لأعضاء المساحة.</p>
+        ${joinCode ? '<p>عندك دعوة لمساحة عائلية. سجّل دخول أو اعمل حساب لتنضم.</p>' : ''}
         <button class="btn" data-g="signin">سجّل دخول</button></div>`;
       return;
     }
     if (me.approved === false) {
       if (joinCode) { try { localStorage.setItem('x5-pending-join', joinCode); } catch {} }
       view.innerHTML = `<div class="card g-hero"><h2>بانتظار الموافقة</h2>
-        <p class="muted">حسابك انعمل، وصاحب التطبيق لازم يوافق عليه قبل ما تقدر تدخل المجموعات.</p>
+        <p class="muted">حسابك انعمل، وصاحب التطبيق لازم يوافق عليه قبل ما تقدر تدخل مساحة العيلة.</p>
         ${joinCode ? '<p>رابط الدعوة محفوظ، ورح يفتح لحاله بعد الموافقة.</p>' : ''}
         <button class="btn ghost" data-g="recheck">شيك هلق</button></div>`;
       return;
@@ -107,9 +107,9 @@
         view.innerHTML = `<div class="card g-hero"><h2>رابط الدعوة</h2><p class="muted">${esc(joinInfo.error)}</p><button class="btn ghost" data-g="clearjoin">رجوع لمجموعاتي</button></div>`;
         return;
       }
-      view.innerHTML = `<div class="card g-hero"><span class="muted">دعوة لمجموعة</span><h2>${esc(joinInfo.group.name)}</h2>
-        <p class="muted">${joinInfo.group.members} عضو. لما تنضم، الأعضاء بيشوفوا اسمك ولونك بس، مو إيميلك ولا تقدمك.</p>
-        ${joinInfo.already ? '<p>إنت عضو فيها من قبل.</p><button class="btn" data-g="gojoined">افتح المجموعة</button>' : '<div class="g-form"><button class="btn" data-g="join">انضم</button><button class="btn ghost" data-g="clearjoin">لا شكراً</button></div>'}
+      view.innerHTML = `<div class="card g-hero"><span class="muted">دعوة للعيلة</span><h2>${esc(joinInfo.group.name)}</h2>
+        <p class="muted">${joinInfo.group.members} أفراد. اسمك ولونك بيظهروا للعيلة؛ ملخص دراستك ما بيظهر إلا إذا وافقت من ملفك الدراسي. الملفات اللي تترفع للمساحة بتكون مشتركة مع أعضائها.</p>
+        ${joinInfo.already ? '<p>إنت عضو فيها من قبل.</p><button class="btn" data-g="gojoined">افتح مساحة العيلة</button>' : '<div class="g-form"><button class="btn" data-g="join">انضم للعيلة</button><button class="btn ghost" data-g="clearjoin">لا شكراً</button></div>'}
         <span class="err" style="color:var(--warn)">${esc(msg)}</span></div>`;
       return;
     }
@@ -122,17 +122,17 @@
     const TINT = ['var(--d-code)', 'var(--d-lang)', 'var(--d-deen)', 'var(--d-read)'];
     view.innerHTML = `
       <div class="sec">
-        <div class="sec-head"><h2>مجموعاتي</h2><span class="note">مجموعات بتجمعك بأهلك وأصحابك</span></div>
+        <div class="sec-head"><h2>مساحات العيلة</h2><span class="note">كل مساحة إلها أفرادها وخططها وملفاتها</span></div>
         ${groups.length ? `<div class="tiles">${groups.map((g, i) => `<button class="tile" data-g="open" data-id="${g.id}"><span class="ic" style="background:${TINT[i % TINT.length]}">${ICON}</span><span><b>${esc(g.name)}</b><small>${g.members} عضو · ${ROLE[g.role]}</small></span></button>`).join('')}</div>`
-          : '<div class="empty card">ما عندك مجموعات لسا. اعمل وحدة وابعت رابطها لجماعتك.</div>'}
+          : '<div class="empty card">ما عندك مساحة عائلية لسا. اعمل وحدة، وبعدها أنشئ حساب لكل فرد وابعثله دعوة خاصة.</div>'}
       </div>
       <form class="card g-new" data-gform="create" autocomplete="off">
-        <h3>مجموعة جديدة</h3>
-        <div class="g-form"><input class="field" name="name" maxlength="40" placeholder="اسم المجموعة، مثلاً: ولاد العم" aria-label="اسم المجموعة" required>
-        <button class="btn ghost" type="submit">اعمل مجموعة</button></div>
+        <h3>مساحة عائلية جديدة</h3>
+        <div class="g-form"><input class="field" name="name" maxlength="40" placeholder="مثلاً: عيلة أبو محمد" aria-label="اسم العيلة" required>
+        <button class="btn" type="submit">اعمل مساحة العيلة</button></div>
       </form>
       <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
-    setAction('مجموعة جديدة', () => { const i = view.querySelector('input[name=name]'); i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus({ preventScroll: true }); });
+    setAction('مساحة عائلية جديدة', () => { const i = view.querySelector('input[name=name]'); i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus({ preventScroll: true }); });
   }
 
   function renderDetail() {
@@ -150,8 +150,8 @@
       return `<div class="g-row">${av(m)}<div class="b"><span class="n">${esc(m.name)}${self ? ' <span class="muted">(إنت)</span>' : ''} <span class="g-role ${m.role}">${ROLE[m.role]}</span></span><span class="s">انضم ${fmtDate(m.joined_at)}</span></div><div class="g-acts">${acts.join('')}</div></div>`;
     };
     const inv = can(my, 'invite') ? `
-      <details class="fold" ${window.X5Nav.fold('g-invites', false)}>
-        <summary><h2>روابط الدعوة</h2><span class="note num">${invites.length || ''}</span></summary><div class="foldbody">
+      <details class="fold" id="g-invites" ${window.X5Nav.fold('g-invites', false)}>
+        <summary><h2>دعوة أفراد العيلة</h2><span class="note num">${invites.length || ''}</span></summary><div class="foldbody">
         <span class="muted">كل رابط لشخص واحد، وبيوقف بعد ما يستعمله</span>
         <form class="g-form" data-gform="invite" autocomplete="off">
           <input class="field" name="label" maxlength="40" placeholder="لمين الرابط؟ مثلاً: حسن">
@@ -161,18 +161,16 @@
         <div class="list">${invites.length ? invites.map(i => `<div class="g-inv"><span class="n" style="font-weight:600">${i.label ? 'لـ ' + esc(i.label) : 'رابط دعوة'}</span><code>${esc(inviteUrl(i.code))}</code>
             <span class="muted">لشخص واحد · بينتهي ${fmtDate(i.expires_at)}</span>
             <div class="g-acts" style="justify-content:flex-start"><button class="mini" data-g="copy" data-code="${i.code}">انسخ</button>
-            <a class="mini" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`انضم لمجموعة "${d.group.name}" على X5 Plan: ${inviteUrl(i.code)}`)}">واتساب</a>
+            <a class="mini" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`انضم لمساحة العيلة "${d.group.name}" على X5 Plan: ${inviteUrl(i.code)}`)}">واتساب</a>
             ${armBtn(`revoke:${i.code}`, 'ألغيه', 'متأكد؟', true)}</div></div>`).join('') : '<div class="empty">ما في روابط فعّالة.</div>'}</div>
       </div></details>` : '';
     const log = can(my, 'view_audit') ? `<details class="card g-audit"><summary data-g="audit">سجل النشاط</summary><div class="g-log">${auditLog ? auditLog.map(a => `<span>${fmtDate(a.at)} · ${esc(a.actor || '—')} ${esc(ACTION[a.action] || a.action)} ${esc(a.target || '')}</span>`).join('') || 'ما في شي لسا.' : 'عم يحمّل…'}</div></details>` : '';
     view.innerHTML = `
-      <div class="row2" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="golink" data-g="back">→ مجموعاتي</button><span class="g-role ${my}">إنت ${ROLE[my]}</span></div>
+      <div class="row2" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="golink" data-g="back">→ مساحات العيلة</button><span class="g-role ${my}">إنت ${ROLE[my]}</span></div>
       <div class="sec">
-        <div class="sec-head"><h2>${esc(d.group.name)}</h2><span class="note num">${d.members.length} عضو</span></div>
+        <div class="sec-head"><h2>${esc(d.group.name)}</h2><span class="note num">${d.members.length} أفراد</span></div>
       </div>
-      <div class="sec" id="g-outings" data-gid="${d.group.id}"></div>
-      <div class="sec" id="g-board" data-gid="${d.group.id}"></div>
-      <div class="sec" id="g-khatma" data-gid="${d.group.id}"></div>
+      <div class="sec" id="g-family" data-gid="${d.group.id}"></div>
       <details class="fold" ${window.X5Nav.fold('g-members', true)}>
         <summary><h2>الأعضاء</h2><span class="note num">${d.members.length}</span></summary><div class="foldbody">
         ${can(my, 'rename') ? `<details><summary>غيّر الاسم</summary><form class="g-form" data-gform="rename" style="margin-top:8px"><input class="field" name="name" maxlength="40" value="${esc(d.group.name)}" required><button class="btn ghost" type="submit">احفظ</button></form></details>` : ''}
@@ -182,14 +180,17 @@
       ${log}
       <div class="card" style="display:flex;flex-direction:column;gap:8px">
         ${my === 'owner'
-          ? `<span class="muted">إنت المالك. لتطلع، سلّم الملكية لحدا من الأعضاء أول.</span>${armBtn('delete', 'احذف المجموعة', 'متأكد؟ رح تنحذف لكل الأعضاء', true)}`
-          : armBtn('leave', 'اطلع من المجموعة', 'متأكد؟ اكبس كمان مرة', true)}
+          ? `<span class="muted">إنت المسؤول. لتطلع، سلّم الإدارة لفرد تاني أول.</span>${armBtn('delete', 'احذف مساحة العيلة', 'متأكد؟ رح تنحذف لكل الأفراد', true)}`
+          : armBtn('leave', 'غادر مساحة العيلة', 'متأكد؟ اكبس كمان مرة', true)}
       </div>
       <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
-    window.dispatchEvent(new CustomEvent('x5-group-detail', { detail: { id: d.group.id, name: d.group.name, role: my } }));
-    setAction('لمّة جديدة', () => window.dispatchEvent(new CustomEvent('x5-outing-new')));
+    window.dispatchEvent(new CustomEvent('x5-family-detail', { detail: { id: d.group.id, name: d.group.name, role: my } }));
+    setAction(can(my, 'invite') ? 'أضف فرد للعيلة' : 'ملفي الدراسي', () => {
+      const x = can(my, 'invite') ? view.querySelector('#g-invites') : view.querySelector('#g-family');
+      if (x) { if (x.matches('details')) x.open = true; x.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    });
   }
-  const ACTION = { create: 'عمل المجموعة', join: 'انضم', leave: 'طلع', remove: 'شال', set_role: 'غيّر دور', transfer: 'سلّم الملكية لـ', rename: 'غيّر الاسم لـ', invite_create: 'عمل رابط دعوة', invite_revoke: 'ألغى رابط دعوة', delete_group: 'حذف المجموعة', outing_create: 'عمل لمّة', outing_confirm: 'ثبّت لمّة', outing_cancel: 'ألغى لمّة', outing_reopen: 'رجّع لمّة للتصويت', outing_delete: 'حذف لمّة', goal_set: 'حط هدف أسبوعي', goal_clear: 'شال الهدف الأسبوعي', khatma_create: 'بلّش ختمة', khatma_complete: 'ختمت ختمة', khatma_delete: 'حذف ختمة' };
+  const ACTION = { create: 'أنشأ مساحة العيلة', join: 'انضم للعيلة', leave: 'غادر العيلة', remove: 'أزال فرداً', set_role: 'غيّر صلاحية فرد', transfer: 'سلّم الإدارة لـ', rename: 'غيّر الاسم لـ', invite_create: 'أنشأ رابط دعوة', invite_revoke: 'ألغى رابط دعوة', delete_group: 'حذف مساحة العيلة' };
   const armBtn = (key, label, sure, danger) => `<button class="mini ${danger ? 'weak g-danger' : ''}" data-g="arm" data-key="${esc(key)}">${armed === key ? sure : label}</button>`;
 
   // ---------- actions ----------
@@ -198,7 +199,7 @@
   view.addEventListener('click', async e => {
     const b = e.target.closest('[data-g]'); if (!b) return;
     const k = b.dataset.g;
-    if (k === 'signin') return A.signIn(joinCode ? 'سجّل دخول لتنضم للمجموعة.' : null, () => { groups = null; joinInfo = null; render(); });
+    if (k === 'signin') return A.signIn(joinCode ? 'سجّل دخول لتنضم للعيلة.' : null, () => { groups = null; joinInfo = null; render(); });
     if (k === 'recheck') { b.disabled = true; await A.refresh(); return render(); }
     if (k === 'clearjoin') { try { localStorage.removeItem('x5-pending-join'); } catch {} joinCode = null; joinInfo = null; try { history.replaceState(null, '', location.pathname + '#groups'); } catch {} groups = null; return render(); }
     if (k === 'gojoined') { try { localStorage.removeItem('x5-pending-join'); } catch {} current = joinInfo.group.id; detail = null; joinCode = null; joinInfo = null; try { history.replaceState(null, '', location.pathname + '#groups'); } catch {} return render(); }

@@ -19,7 +19,7 @@
   let meta = read(META, { email: '', base: 0, dirty: false });
   const nativeSet = Storage.prototype.setItem;
   const saveMeta = () => { try { nativeSet.call(localStorage, META, JSON.stringify(meta)); } catch {} announce(); };
-  let applying = false, pushTimer = null, busy = false, state = 'idle', conflict = null;
+  let applying = false, pushTimer = null, busy = false, state = 'idle', conflict = null, authRequired = true;
 
   function announce() { window.dispatchEvent(new CustomEvent('x5-account', { detail: { ...meta } })); }
 
@@ -61,16 +61,20 @@
   }
 
   async function refreshMe() {
-    const r = await api('GET', 'me');
-    if (r.status === 401) { signedOut(); return false; }
-    if (!r.ok) return false;
-    const wasWaiting = meta.approved === false;
-    Object.assign(meta, { id: r.data.id, email: r.data.email, name: r.data.name, color: r.data.color, role: r.data.role, approved: !!r.data.approved });
-    if (!meta.approved) setState('waiting');
-    else if (wasWaiting) setState('synced');
-    saveMeta();
-    if (setPlan(r.data.plan)) { location.reload(); return 'reload'; }
-    return true;
+    try {
+      const r = await api('GET', 'me');
+      if (r.status === 401) { signedOut(); return false; }
+      if (!r.ok) return false;
+      const wasWaiting = meta.approved === false;
+      Object.assign(meta, { id: r.data.id, email: r.data.email, name: r.data.name, color: r.data.color, role: r.data.role, approved: !!r.data.approved });
+      authRequired = false;
+      document.body.classList.remove('auth-locked');
+      if (!meta.approved) setState('waiting');
+      else if (wasWaiting) setState('synced');
+      saveMeta();
+      if (setPlan(r.data.plan)) { location.reload(); return 'reload'; }
+      return true;
+    } catch { return false; }
   }
 
   // ---------- push / pull ----------
@@ -109,7 +113,13 @@
   }
 
   // the local copy stays on the device for offline use, tagged with whose it is
-  function signedOut() { meta = { email: '', base: 0, dirty: meta.dirty, owner: meta.owner || meta.id || '' }; saveMeta(); setState('idle'); render(); }
+  function signedOut() {
+    authRequired = true;
+    document.body.classList.add('auth-locked');
+    meta = { email: '', base: 0, dirty: meta.dirty, owner: meta.owner || meta.id || '' };
+    saveMeta(); setState('idle'); render();
+    if (!dlg.querySelector('[data-form="login"]')) openDialog('login', 'سجّل دخول لتكمل على برنامج العيلة.');
+  }
 
   // after sign-in / sign-up: decide which copy wins
   async function firstSync(isNew) {
@@ -139,6 +149,7 @@
   .x5acct[data-s="conflict"] i,.x5acct[data-s="error"] i,.x5acct[data-s="waiting"] i{background:var(--warn)}
   .x5dlg{border:0;border-radius:18px;padding:0;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 24px 60px rgb(0 0 0/.45)}
   .x5dlg::backdrop{background:rgb(5 7 20/.6)}
+  .x5dlg.auth-gate::backdrop{background:var(--bg)}
   .x5dlg form,.x5dlg .pane{display:flex;flex-direction:column;gap:12px;padding:22px}
   .x5dlg h2{font-size:1.15rem;margin:0}
   .x5dlg h3{font-size:.95rem;margin:6px 0 0}
@@ -146,6 +157,7 @@
   .x5dlg .err{color:var(--warn);font-size:.85rem;min-height:1.2em}
   .x5dlg .row2{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center}
   .x5dlg .lnk{border:0;background:none;color:var(--accent-ink);padding:0;font-size:.85rem}
+  body.auth-locked{background:var(--bg)} body.auth-locked::before{content:'';position:fixed;inset:0;z-index:2147483647;background:var(--bg)}
   .x5dlg .muted{color:var(--muted);font-size:.85rem;line-height:1.7}
   .x5dlg hr{border:0;border-top:1px solid var(--line);margin:4px 0}
   .x5sw{display:flex;gap:8px;flex-wrap:wrap}
@@ -167,6 +179,7 @@
   if (tile) { tile.hidden = false; tile.addEventListener('click', () => btn.click()); }
 
   const dlg = document.createElement('dialog'); dlg.className = 'x5dlg'; document.body.appendChild(dlg);
+  dlg.addEventListener('cancel', e => { if (authRequired) e.preventDefault(); });
   const bar = document.createElement('div'); bar.className = 'x5bar'; bar.hidden = true; document.body.appendChild(bar);
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -193,23 +206,20 @@
   }
 
   let afterLogin = null; // set by groups.js (e.g. join an invite once signed in)
-  function closeDialog() { if (dlg.open) dlg.close(); render(); }
+  function closeDialog() { if (authRequired) return; if (dlg.open) dlg.close(); render(); }
 
   function openDialog(view, note) {
-    const close = `<button type="button" class="lnk" data-close>إغلاق</button>`;
+    const close = authRequired ? '' : `<button type="button" class="lnk" data-close>إغلاق</button>`;
     const noteHtml = note ? `<p class="muted" style="color:var(--ink)">${esc(note)}</p>` : '';
-    if (view === 'login' || view === 'signup') {
-      const isUp = view === 'signup';
-      dlg.innerHTML = `<form data-form="${view}" novalidate>
-        <h2>${isUp ? 'حساب جديد' : 'تسجيل الدخول'}</h2>${noteHtml}
-        ${isUp ? `<label>اسمك (بيبيّن لجماعتك)<input class="field" name="name" maxlength="40" autocomplete="nickname" required></label>
-        <div><span class="muted">لونك</span>${swatches(null)}</div>` : ''}
+    if (view === 'login') {
+      dlg.innerHTML = `<form data-form="login" novalidate>
+        <h2>تسجيل الدخول</h2>${noteHtml}
         <label>الإيميل<input class="field" name="email" type="email" autocomplete="email" required dir="ltr"></label>
-        <label>كلمة المرور${isUp ? ' (8 أحرف على الأقل)' : ''}<input class="field" name="password" type="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" minlength="8" required dir="ltr"></label>
+        <label>كلمة المرور<input class="field" name="password" type="password" autocomplete="current-password" minlength="8" required dir="ltr"></label>
         <span class="err" data-err></span>
-        <button class="btn" type="submit">${isUp ? 'اعمل الحساب' : 'دخول'}</button>
-        <div class="row2"><button type="button" class="lnk" data-xgo="${isUp ? 'login' : 'signup'}">${isUp ? 'عندي حساب' : 'ما عندي حساب'}</button>${close}</div>
-        ${isUp ? '<p class="muted">برنامجك الشخصي بيبلّش فاضي وخاص فيك. ما حدا بيشوف تقدمك.</p>' : ''}
+        <button class="btn" type="submit">دخول</button>
+        <p class="muted">الحسابات الجديدة بينشئها مشرف التطبيق. بيشوف المشرف آخر نشاطك وأرقام الورد والأذكار الأسبوعية؛ سجل دراستك اليومي ما بيظهر إلا إذا شاركته من ملفك الدراسي.</p>
+        <div class="row2">${close}</div>
       </form>`;
     } else if (view === 'account') {
       dlg.innerHTML = `<form data-form="profile" novalidate>
@@ -258,6 +268,7 @@
         <button class="btn ghost" type="button" data-pick="local">اعتمد اللي على هالجهاز</button>
       </div>`;
     }
+    dlg.classList.toggle('auth-gate', authRequired);
     if (!dlg.open) dlg.showModal();
     const f = dlg.querySelector('input:not([type=radio])'); if (f) f.focus();
     bar.hidden = true;
@@ -273,7 +284,7 @@
       t.disabled = true;
       if (meta.dirty) await push();
       try { await api('POST', 'logout'); } catch {}
-      signedOut(); closeDialog();
+      signedOut(); openDialog('login');
     }
   });
 
@@ -281,9 +292,9 @@
     e.preventDefault();
     const form = e.target, kind = form.dataset.form, err = form.querySelector('[data-err]'), sub = form.querySelector('[type=submit]');
     const v = Object.fromEntries(new FormData(form));
-    if ((kind === 'login' || kind === 'signup') && !/^\S+@\S+\.\S+$/.test(v.email || '')) return (err.textContent = 'اكتب إيميل صحيح.');
-    if ((kind === 'signup' || kind === 'profile') && !String(v.name || '').trim()) return (err.textContent = 'اكتب اسمك.');
-    if ((kind === 'signup' && (v.password || '').length < 8) || (kind === 'password' && (v.next || '').length < 8))
+    if (kind === 'login' && !/^\S+@\S+\.\S+$/.test(v.email || '')) return (err.textContent = 'اكتب إيميل صحيح.');
+    if ((kind === 'profile') && !String(v.name || '').trim()) return (err.textContent = 'اكتب اسمك.');
+    if ((kind === 'password' && (v.next || '').length < 8))
       return (err.textContent = 'كلمة المرور لازم تكون 8 أحرف على الأقل.');
     if (!navigator.onLine) return (err.textContent = 'لازم تكون متصل بالانترنت.');
     sub.disabled = true; err.textContent = '';
@@ -292,13 +303,13 @@
       if (kind === 'password') r = await api('POST', 'password', v);
       else if (kind === 'profile') r = await api('PATCH', 'me', { name: v.name, color: v.color });
       else if (kind === 'delete') r = await api('DELETE', 'me', { password: v.password });
-      else r = await api('POST', kind, kind === 'signup' ? { email: v.email, password: v.password, name: v.name, color: v.color } : { email: v.email, password: v.password });
+      else r = await api('POST', 'login', { email: v.email, password: v.password });
       if (!r.ok) { err.textContent = r.data.message || 'ما زبط، جرّب كمان مرة.'; return; }
       if (kind === 'password') { err.style.color = 'var(--done)'; err.textContent = 'تغيّرت كلمة المرور.'; form.reset(); return; }
       if (kind === 'profile') { Object.assign(meta, { name: r.data.name, color: r.data.color }); saveMeta(); render(); err.style.color = 'var(--done)'; err.textContent = 'انحفظ.'; return; }
       if (kind === 'delete') { signedOut(); closeDialog(); return; }
       meta.email = r.data.email; meta.id = r.data.id; meta.base = 0; saveMeta(); setState('saving');
-      await firstSync(kind === 'signup');
+      await firstSync(false);
       if (afterLogin) { const fn = afterLogin; afterLogin = null; fn(); }
     } catch { err.textContent = 'ما في اتصال بالسيرفر.'; }
     finally { sub.disabled = false; }
@@ -310,7 +321,7 @@
     get me() { return { ...meta }; },
     api,
     refresh: refreshMe,
-    signIn(note, then) { afterLogin = then || null; openDialog('signup', note); },
+    signIn(note, then) { afterLogin = then || null; openDialog('login', note); },
   };
 
   // ---------- lifecycle ----------
@@ -320,7 +331,21 @@
     if (document.visibilityState === 'visible') { if (meta.email && meta.approved === false) await refreshMe(); pull(); }
     else if (meta.dirty && meta.email) push();
   });
+  setInterval(async () => {
+    if (!meta.email || !navigator.onLine || document.visibilityState !== 'visible') return;
+    const r = await api('GET', 'me');
+    if (r.status === 401) signedOut();
+  }, 2 * 60_000);
 
   render();
-  if (meta.email) refreshMe().then(ok => { if (ok === true) pull(); });
+  document.body.classList.add('auth-locked');
+  openDialog('login');
+  refreshMe().then(ok => {
+    if (ok === true && meta.approved) { closeDialog(); pull(); }
+    else if (ok === true) openDialog('waiting');
+    else if (ok === false && !dlg.querySelector('[data-form="login"]')) openDialog('login');
+  }).catch(() => {
+    const err = dlg.querySelector('[data-err]');
+    if (err) err.textContent = 'تحقق من اتصال الإنترنت وحاول الدخول من جديد.';
+  });
 })();

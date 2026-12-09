@@ -23,6 +23,7 @@ import { outingsRoute } from './outings';
 import { boardRoute } from './board';
 import { khatmaRoute } from './khatma';
 import { sharesRoute } from './shares';
+import { familyRoute, familySelfRoute } from './family';
 
 const COOKIE = 'x5_session';
 const SESSION_DAYS = 60;
@@ -91,14 +92,16 @@ async function currentUser(req: Request, env: Env): Promise<User | null> {
   if (!token) return null;
   const tokenHash = await sha256(token);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.email, u.display_name, u.color, u.role, u.plan, u.disabled, u.approved, s.expires_at
+    `SELECT u.id, u.email, u.display_name, u.color, u.role, u.plan, u.disabled, u.approved, u.last_active_at, s.expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`
-  ).bind(tokenHash).first<{ id: string; email: string; display_name: string; color: string; role: string; plan: string; disabled: number; approved: number; expires_at: number }>();
+  ).bind(tokenHash).first<{ id: string; email: string; display_name: string; color: string; role: string; plan: string; disabled: number; approved: number; last_active_at: number | null; expires_at: number }>();
   if (!row || row.disabled) return null;
   if (row.expires_at < Date.now()) {
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
     return null;
   }
+  if (!row.last_active_at || Date.now() - row.last_active_at >= 5 * 60_000)
+    await env.DB.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').bind(Date.now(), row.id).run();
   return { id: row.id, email: row.email, name: row.display_name, color: row.color,
     role: row.role === 'superadmin' ? 'superadmin' : 'user', plan: row.plan,
     approved: !!row.approved || row.role === 'superadmin', tokenHash };
@@ -130,24 +133,8 @@ async function recordFail(env: Env, keys: string[]): Promise<void> {
 
 // ---------- routes ----------
 
-async function signup(req: Request, env: Env): Promise<Response> {
-  const body = await readJson<{ email?: string; password?: string; name?: string; color?: string }>(req);
-  const email = String(body?.email || '').trim().toLowerCase();
-  const password = String(body?.password || '');
-  const name = cleanName(body?.name);
-  const color = COLORS.includes(String(body?.color)) ? String(body?.color) : COLORS[Math.floor(Math.random() * COLORS.length)];
-  if (!name) return fail(400, 'bad_name', 'اكتب اسمك، بيبيّن لجماعتك.');
-  if (!EMAIL_RE.test(email)) return fail(400, 'bad_email', 'الإيميل مو مزبوط.');
-  if (password.length < 8 || password.length > 200) return fail(400, 'weak_password', 'كلمة المرور لازم تكون 8 أحرف على الأقل.');
-  const exists = await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first();
-  if (exists) return fail(409, 'email_taken', 'في حساب بهالإيميل. سجّل دخول بدل ما تعمل حساب جديد.');
-
-  const id = crypto.randomUUID();
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  await env.DB.prepare('INSERT INTO users (id, email, pass_hash, pass_salt, pass_iter, created_at, display_name, color) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, email, await hashPassword(password, salt, PBKDF2_ITER), b64(salt), PBKDF2_ITER, Date.now(), name, color).run();
-  const token = await startSession(env, id);
-  return json({ id, email, name, color, role: 'user', plan: 'basic', approved: false }, 201, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
+async function signup(_req: Request, _env: Env): Promise<Response> {
+  return fail(403, 'signup_closed', 'الحسابات الجديدة بينشئها مشرف التطبيق. اطلب منه حسابك وكلمة المرور.');
 }
 
 async function login(req: Request, env: Env): Promise<Response> {
@@ -169,6 +156,7 @@ async function login(req: Request, env: Env): Promise<Response> {
   }
   if (user.disabled) return fail(403, 'disabled', 'هالحساب موقّف. تواصل مع صاحب التطبيق.');
   await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(`email:${email}`).run();
+  await env.DB.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').bind(Date.now(), user.id).run();
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(user.id, Date.now()).run();
   const token = await startSession(env, user.id);
   return json({ id: user.id, email }, 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
@@ -254,9 +242,70 @@ async function deleteMe(req: Request, env: Env, me: User): Promise<Response> {
 
 async function adminUsers(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    'SELECT id, email, display_name AS name, color, role, plan, disabled, approved, created_at FROM users ORDER BY approved, created_at DESC'
-  ).all();
-  return json({ users: results });
+    `SELECT u.id, u.email, u.display_name AS name, u.color, u.role, u.plan, u.disabled, u.approved, u.created_at, u.last_active_at,
+            p.data AS progress_data, p.updated_at AS progress_updated_at
+       FROM users u LEFT JOIN progress p ON p.user_id = u.id
+      ORDER BY u.approved, u.created_at DESC`
+  ).all<{ id: string; email: string; name: string; color: string; role: string; plan: string; disabled: number; approved: number; created_at: number; last_active_at: number | null; progress_data: string | null; progress_updated_at: number | null }>();
+  const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10));
+  const number = (v: unknown) => Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0;
+  const users = results.map(row => {
+    let data: Record<string, any> = {};
+    try { const parsed = JSON.parse(row.progress_data || '{}'); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) data = parsed; } catch {}
+    const qlog = data.qlog && typeof data.qlog === 'object' ? data.qlog : {};
+    const adhkar = data.adhkar?.day && typeof data.adhkar.day === 'object' ? data.adhkar.day : {};
+    const daily = data.daily && typeof data.daily === 'object' ? data.daily : {};
+    const mins = data.mins && typeof data.mins === 'object' ? data.mins : {};
+    const logPages = data.log && typeof data.log === 'object' ? data.log : {};
+    const vlog = data.vlog && typeof data.vlog === 'object' ? data.vlog : {};
+    const metrics = {
+      quranPages: days.reduce((n, d) => n + number(qlog[d]), 0),
+      quranGoal: Math.min(604, Math.max(1, number(data.quran?.goal) || 2)),
+      morningDays: days.filter(d => !!adhkar[d]?.sabah).length,
+      eveningDays: days.filter(d => !!adhkar[d]?.masaa).length,
+      activeDays: days.filter(d => number(qlog[d]) > 0 || number(logPages[d]) > 0 || Object.values(daily[d] || {}).some(Boolean) ||
+        Object.values(mins[d] || {}).some(v => number(v) > 0) || number(vlog[d]) > 0 || !!adhkar[d]?.sabah || !!adhkar[d]?.masaa).length,
+    };
+    const lastActive = Math.max(row.last_active_at || 0, row.progress_updated_at || 0) || null;
+    const { progress_data: _privateData, progress_updated_at: _sync, ...publicRow } = row;
+    return { ...publicRow, last_active_at: lastActive, metrics };
+  });
+  return json({ users });
+}
+
+async function adminCreateUser(req: Request, env: Env, me: User): Promise<Response> {
+  const body = await readJson<{ email?: unknown; name?: unknown; password?: unknown }>(req, 8 * 1024);
+  const email = String(body?.email || '').trim().toLowerCase(), name = cleanName(body?.name), password = String(body?.password || '');
+  if (!EMAIL_RE.test(email)) return fail(400, 'bad_email', 'الإيميل مو مزبوط.');
+  if (!name) return fail(400, 'bad_name', 'اكتب اسم الفرد.');
+  if (password.length < 8 || password.length > 200) return fail(400, 'weak_password', 'كلمة المرور لازم تكون 8 أحرف على الأقل.');
+  if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first())
+    return fail(409, 'email_taken', 'في حساب بهالإيميل.');
+  const id = crypto.randomUUID(), salt = crypto.getRandomValues(new Uint8Array(16)), now = Date.now();
+  const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO users (id, email, pass_hash, pass_salt, pass_iter, created_at, display_name, color, role, plan, disabled, approved, last_active_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'user', 'basic', 0, 1, NULL)`)
+      .bind(id, email, await hashPassword(password, salt, PBKDF2_ITER), b64(salt), PBKDF2_ITER, now, name, color),
+    env.DB.prepare('INSERT INTO audit (at, actor_id, group_id, action, target_id) VALUES (?, ?, NULL, ?, ?)').bind(now, me.id, 'create_user', id),
+  ]);
+  return json({ id, email, name, color, role: 'user', plan: 'basic', approved: true }, 201);
+}
+
+async function adminResetPassword(req: Request, env: Env, me: User, uid: string): Promise<Response> {
+  const body = await readJson<{ password?: unknown }>(req, 8 * 1024), password = String(body?.password || '');
+  if (password.length < 8 || password.length > 200) return fail(400, 'weak_password', 'كلمة المرور لازم تكون 8 أحرف على الأقل.');
+  const target = await env.DB.prepare('SELECT role FROM users WHERE id = ?').bind(uid).first<{ role: string }>();
+  if (!target) return fail(404, 'not_found', 'الحساب مو موجود.');
+  if (target.role === 'superadmin') return fail(403, 'forbidden', 'ما فيك تغيّر كلمة مرور صاحب التطبيق من هالصفحة.');
+  const salt = crypto.getRandomValues(new Uint8Array(16)), now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET pass_hash = ?, pass_salt = ?, pass_iter = ? WHERE id = ?')
+      .bind(await hashPassword(password, salt, PBKDF2_ITER), b64(salt), PBKDF2_ITER, uid),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid),
+    env.DB.prepare('INSERT INTO audit (at, actor_id, group_id, action, target_id) VALUES (?, ?, NULL, ?, ?)').bind(now, me.id, 'admin_reset_password', uid),
+  ]);
+  return json({ ok: true, sessionsRevoked: true });
 }
 
 async function adminDisable(req: Request, env: Env, me: User, uid: string): Promise<Response> {
@@ -292,7 +341,7 @@ async function adminReject(env: Env, me: User, uid: string): Promise<Response> {
   return json({ ok: true });
 }
 
-const ADMIN_USER = /^\/api\/admin\/users\/([0-9a-f-]{36})\/(disable|approve|reject)$/;
+const ADMIN_USER = /^\/api\/admin\/users\/([0-9a-f-]{36})\/(disable|approve|reject|password)$/;
 
 /** What an account waiting for approval may still do. */
 const PENDING_ALLOWED = new Set(['GET /api/me', 'PATCH /api/me', 'DELETE /api/me', 'POST /api/password']);
@@ -323,19 +372,25 @@ export default {
       if (route === 'GET /api/me') return json(profile(user));
       if (route === 'PATCH /api/me') return await updateMe(req, env, user);
       if (route === 'DELETE /api/me') return await deleteMe(req, env, user);
+      const familySelf = await familySelfRoute(req, env, user, url);
+      if (familySelf) return familySelf;
       if (url.pathname.startsWith('/api/admin/')) {
         if (user.role !== 'superadmin') return fail(403, 'forbidden', 'ما عندك صلاحية لهالشي.');
         if (route === 'GET /api/admin/users') return await adminUsers(env);
+        if (route === 'POST /api/admin/users/create') return await adminCreateUser(req, env, user);
         const m = url.pathname.match(ADMIN_USER);
         if (m && req.method === 'POST') {
           if (m[2] === 'disable') return await adminDisable(req, env, user, m[1]);
           if (m[2] === 'approve') return await adminApprove(env, user, m[1]);
           if (m[2] === 'reject') return await adminReject(env, user, m[1]);
+          if (m[2] === 'password') return await adminResetPassword(req, env, user, m[1]);
         }
         return fail(404, 'not_found', 'Not found.');
       }
       const g = await groupsRoute(req, env, user, url.pathname);
       if (g) return g;
+      const family = await familyRoute(req, env, user, url);
+      if (family) return family;
       const o = await outingsRoute(req, env, user, url.pathname);
       if (o) return o;
       const b = await boardRoute(req, env, user, url);

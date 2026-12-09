@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-03. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v15.
+Last updated: 2026-12-09. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v29.
 
 ## The owner and how to work with him
 
@@ -42,9 +42,9 @@ Everyone else who signs up gets an **empty personal plan** (`plan = 'basic'`); o
 
 ```
 app/x5-study.html      THE app page (personal planner). Also published to the claude.ai artifact as-is.
-public/                served files: index.html (BUILT — don't edit), sync.js, groups.js, outings.js,
-                       admin.js, sw.js, manifest.webmanifest, icons/
-src/worker.ts          API entry: accounts, sessions, progress sync, owner tools, router
+public/                served files: index.html (BUILT — don't edit), sync.js, groups.js, family.js,
+                       admin.js, share.js, sw.js, manifest.webmanifest, icons/
+src/worker.ts          API entry: accounts, sessions, progress sync, family workspace, owner tools, router
 src/http.ts            shared helpers + User type + colour list
 src/groups.ts          groups, invites, members, roles — can() is the permission table
 src/outings.ts         لمّات — canManage() decides organiser powers
@@ -53,6 +53,12 @@ docs/permissions.md    every rule, for people; keep in sync with the code
 scripts/build.py       app/x5-study.html → public/index.html (+ PWA head, X5_DEFAULT_PLAN='basic', script tags)
 src/board.ts           opt-in group ranking, weekly group goal, cheers; stats() computes totals from synced progress
 src/shares.ts          share packs (habits/adhkar/books behind a code): create, preview, delete
+src/family.ts          family profiles and daily progress with separate consent, assigned tasks, stars, shared material names
+migrations/0012       daily study entries and one-time family-task star awards
+migrations/0014       recurring family tasks and daily check-ins / star awards
+migrations/0015       task types, progress states, steps, and reminder preferences
+scripts/test_family.mjs  family consent, daily-progress visibility, task permissions, stars, materials (LOCAL only)
+scripts/test_admin.mjs  admin account creation, password reset and activity metrics (LOCAL only)
 public/share.js        «شارك برنامجك» card in الإعدادات + the preview/add dialog for `/?pack=CODE`
 scripts/test_shares.mjs 10 checks (LOCAL dev server only)
 src/khatma.ts          shared khatma (30 parts to take and finish)
@@ -103,7 +109,7 @@ Rules that bite:
 - **New accounts wait for approval** (`approved = 0`): they can only see/edit their own profile until he approves
   them in the "الإدارة" tab. Reject deletes a waiting account; approved accounts can only be switched off.
 - Group roles owner/admin/member; invite links are unique and **single-use** (use claimed atomically).
-- Members never see each other's emails or personal progress.
+- Members never see each other's emails or private plans. Family profile summaries are opt-in per member.
 - On a shared device, local progress from a different account is cleared before syncing (`meta.owner` in sync.js).
 
 ## Navigation (page + public/*.js)
@@ -183,6 +189,23 @@ Rules that bite:
   Program default start = Friday 2026-12-04.
 - **Shipped 2026-12-03 (remote 0008 applied, VAPID_JWK deleted, Worker deployed):**
   pushed, artifact republished, offline copy rebuilt.**
+
+- 2026-12-08/09 Family workspace replaces the outing/ranking group interface: per-person education profile, opt-in weekly summary,
+  daily study log visible to managers only with separate member consent, family-assigned tasks with owner/admin controls, a lasting star per task completed, and a shared list of study material names (no file attachments).
+  Existing groups,
+  outings, ranking, khatma and their records remain in D1; their UI scripts are no longer part of the app shell. Migration `0009`
+  adds family profiles; `0010` adds assigned family tasks; `0011` replaces file metadata with family material names; `0012` adds daily logs with opt-in manager visibility and task-star awards. `public/family.js`; service-worker cache `x5-v23`.
+  Core family features were deployed on 2026-12-09; apply `0012` and redeploy for daily logs and stars. No extra object-storage binding is needed.
+
+- 2026-12-09 Account management: public self-signup is closed; the superadmin creates approved users and sets/resets their password (PBKDF2 hash only; reset revokes sessions). Admin dashboard shows last activity, weekly Quran page totals/goal, morning/evening adhkar days and active days, without exposing raw personal progress. New basic accounts start with default adhkar and Quran goal 2 pages/day (users can raise it). Migration `0013` adds `last_active_at`; `public/admin.js`, `public/sync.js`; cache `x5-v24`.
+
+- 2026-12-09 Recurring family plan: managers can assign one-off tasks, daily routines, or routines on selected weekdays; daily check-ins show only on scheduled dates, with one lasting star per task/day. Migration `0014`; `src/family.ts` and `public/family.js`.
+
+- 2026-12-09 Direct sign-in gate: visitors without a valid session see the login dialog immediately; it cannot be dismissed until authentication succeeds. Existing valid sessions are checked and continue into the app. Signup remains admin-only. `public/sync.js`; cache `x5-v26`.
+
+- 2026-12-09 Family study management: weekly timeline filtered by member and subject; family tasks can be assignments or exams with upcoming / in-progress / done states and up to 12 checkable steps; each account chooses its in-app reminder time; family managers see a weekly aggregate report, with personal study time shown only under separate daily-log consent. Migration `0015`; `src/family.ts`, `public/family.js`; cache `x5-v29`.
+
+- 2026-12-09 Fresh basic accounts now open with Quran and adhkar as the daily focus; empty course/book prompts and empty vocabulary cards are hidden, while existing user data remains available. Family manager's study profile is optional and collapsed. X5 palette refreshed with midnight navy, warm paper light theme, ember coral, and teal progress; cache `x5-v30`.
 
 - Ideas offered for DBN, not chosen yet: shared khatma, a weekly group goal, a "well done" button on the ranking.
 - Forgot-password: needs email sending (custom domain + Cloudflare Email, or Resend). Until then he can
