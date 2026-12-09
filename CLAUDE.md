@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-09. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v29.
+Last updated: 2026-12-09. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v31.
 
 ## The owner and how to work with him
 
@@ -214,3 +214,5 @@ Rules that bite:
 - Custom domain (would also give a nicer URL than `x5-study.x5-study-pwa.workers.dev`).
 - Possible later: move the page to React/TypeScript; write the API again in NestJS + PostgreSQL as his learning project.
 - The Figma file "X5 Plan — Colours" in his drafts is empty and can be deleted.
+
+- 2026-12-09 Approved family visual identity implemented: forest green #315f4d, paper #f4f5f2, Tajawal, rounded X5 mark and regenerated PWA icons. Light default, explicit persisted dark toggle. Real family overview, member grid, collapsible sections/forms/reports and calendar days (today expanded); per-space fold state survives navigation and refresh within the session. Sidebar sub-navigation limited to active section. Backend local checks: family 60/60; admin 17/17. Desktop/mobile light/dark inspected. Cache v31.

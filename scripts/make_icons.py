@@ -1,11 +1,10 @@
-"""Draws the X5 Plan app icons (PNG) for the PWA manifest — identity "Night · Ink":
-a coral disc with the navy X5 mark, on a navy ground for maskable/Apple icons."""
+"""Draw the forest-green rounded X5 mark with white lettering for all PWA icons."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "public" / "icons"
 OUT.mkdir(parents=True, exist_ok=True)
-NAVY, CORAL = (1, 3, 9), (255, 101, 66)
+NAVY, CORAL = (255, 255, 255), (49, 95, 77)
 
 
 def quad(p0, p1, p2, n=24):
@@ -26,7 +25,7 @@ def stroke(d, pts, w):
 def mark(d, ox, oy, s):
     """The logo in its 120-unit box, placed at (ox, oy) scaled by s."""
     P = lambda x, y: (ox + x * s, oy + y * s)
-    d.ellipse([*P(2, 2), *P(118, 118)], fill=CORAL)
+    d.rounded_rectangle([*P(2, 2), *P(118, 118)], radius=34*s, fill=CORAL)
     stroke(d, [P(30, 38), P(56, 82)], 12 * s)
     stroke(d, [P(56, 38), P(30, 82)], 12 * s)
     five = [P(92, 40), P(72, 40), P(69, 58)]

@@ -1,7 +1,7 @@
 // X5 Plan service worker: the app works offline after the first visit.
 // Our own files are fetched network-first (a new deploy shows up at once) and fall back to the cache offline.
 // Fonts from Google are cache-first. /api/ is never cached.
-const VERSION = 'x5-v30';
+const VERSION = 'x5-v31';
 const SHELL = ['./', './index.html', './sync.js', './groups.js', './family.js', './admin.js', './share.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon.png'];
 
 self.addEventListener('install', e => {

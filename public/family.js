@@ -14,9 +14,38 @@
   let gid = '', data = null, materials = [], tasks = [], daily = [], weekly = null, weeklyReport = null, canManage = false, busy = false, editingTask = null, alertsAt = 0, alertsBusy = false, weekOffset = 0, weekMember = '', weekSubject = '', reminder = { enabled: true, time: '18:00' }, reminderBusy = false;
 
   const style = document.createElement('style');
+  const foldState = new Map();
   style.textContent = `
-    #g-family{display:grid;gap:18px}
+    #g-family{display:grid;gap:28px;min-width:0}
+    .fam-people-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+    .fam-people-grid .fam-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .fam-person{border-radius:18px!important;align-content:start}
+    .fam-person .g-av{border-radius:14px}
+    .fam-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+    .fam-overview div{padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:17px}
+    .fam-overview span{display:block;color:var(--muted);font-size:.84rem}
+    .fam-overview strong{display:block;font-size:1.75rem;margin-top:8px;font-variant-numeric:tabular-nums}
+    .fam-compose{border:1px solid var(--line);border-radius:13px;padding:12px 16px;background:var(--surface)}
+    .fam-compose>summary{cursor:pointer;font-weight:700;color:var(--accent-ink);min-height:28px}
+    .fam-compose .fam-task-form{margin-top:16px;border:0;padding:0;box-shadow:none}
+    .fam-week-day{padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:16px;align-content:start}
+    .fam-week-day.is-today{background:var(--soft);border-color:var(--accent)}
+    .fam-week-day .card{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;padding-inline:0}
+    .fam-week-day h4{color:var(--accent-ink)}
+    .fam-section{min-width:0}
+    .fam-status{min-height:40px}
+    @media(min-width:1050px){.fam-week-days{grid-template-columns:repeat(2,minmax(0,1fr))}.fam-week-day:last-child{grid-column:1/-1}}
+    @media(max-width:600px){.fam-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.fam-overview div{padding:14px}}
     .fam-section{display:grid;gap:10px}
+    details.fam-fold{display:block;border-top:1px solid var(--line);padding-top:16px}
+    .fam-fold>summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;min-height:44px}
+    .fam-fold>summary::-webkit-details-marker{display:none}
+    .fam-fold>summary:after{content:'';width:8px;height:8px;flex:none;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-inline-end:4px;transition:transform .18s}
+    .fam-fold[open]>summary:after{transform:rotate(225deg)}
+    .fam-fold>summary .fam-head{flex:1;min-width:0}
+    .fam-fold-body{display:grid;gap:14px;padding-block:12px 4px;min-width:0}
+    .fam-jumps{display:flex;gap:8px;flex-wrap:wrap}
+    .fam-jumps button{border:1px solid var(--line);background:var(--surface);color:var(--accent-ink);padding:8px 14px;border-radius:12px;min-height:42px}
     .fam-profile{padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
     .fam-profile>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
     .fam-profile>summary::-webkit-details-marker{display:none}
@@ -128,7 +157,7 @@
       const recurring = t.repeat_rule && t.repeat_rule !== 'once';
       const late = !recurring && t.status !== 'done' && t.due_date < today();
       const schedule = t.repeat_rule === 'daily' ? 'عادة يومية' : t.repeat_rule === 'weekdays' ? `عادة · ${t.repeat_days.split(',').map(d => weekdays.find(x => x[0] === d)?.[1]).filter(Boolean).join('، ')}` : '';
-      const dueText = recurring ? (t.status === 'done' ? 'اكتملت' : 'مطلوبة اليوم') : t.status === 'done' ? `اكتملت ${date(t.completed_at)}` : late ? `متأخرة · ${dayLabel(t.due_date)}` : `الموعد ${dayLabel(t.due_date)}`;
+      const dueText = recurring ? (t.status === 'done' ? 'اكتملت' : dateValue === today() ? 'مطلوبة اليوم' : `الموعد ${dayLabel(dateValue)}`) : t.status === 'done' ? `اكتملت ${date(t.completed_at)}` : late ? `متأخرة · ${dayLabel(t.due_date)}` : `الموعد ${dayLabel(t.due_date)}`;
       const assigned = canManage ? ` · لـ ${esc(t.assignee)}` : '';
       const stepProgress = t.steps?.length ? ` · ${nfmt(t.steps.filter(s => s.completed_at).length)}/${nfmt(t.steps.length)} خطوات` : '';
       const managerActions = canManage ? `<div class="fam-task-actions"><button class="mini" data-task-edit="${t.id}">تعديل</button><button class="mini weak" data-task-delete="${t.id}">حذف</button></div>` : '';
@@ -145,18 +174,19 @@
       const visible = day.tasks.filter(t => {
         return (!weekMember || t.assigned_to === weekMember) && (!weekSubject || t.subject === weekSubject);
       });
-      return `<section class="fam-week-day"><h4>${dayLabel(day.date)}${day.date === today() ? ' · اليوم' : ''} <span class="note">${nfmt(visible.length)}</span></h4><div class="fam-members">${visible.map(t => row(t, day.date)).join('') || '<p class="fam-empty">ما في مواعيد</p>'}</div></section>`;
+      return `<section class="fam-week-day ${day.date === today() ? 'is-today' : ''}"><h4>${dayLabel(day.date)}${day.date === today() ? ' · اليوم' : ''} <span class="note">${nfmt(visible.length)}</span></h4><div class="fam-members">${visible.map(t => row(t, day.date)).join('') || '<p class="fam-empty">ما في مواعيد</p>'}</div></section>`;
     }).join('');
     const report = canManage && weeklyReport ? `<section class="fam-section"><div class="fam-head"><h3>ملخص الأسبوع للعيلة</h3><span class="note">${dayLabel(weeklyReport.start)} – ${dayLabel(weeklyReport.end)}</span></div><p class="fam-note">يشمل المهام العائلية. أرقام الدراسة تظهر فقط للي وافقوا يشاركوا سجلهم اليومي.</p><div class="fam-report-scroll"><div class="fam-report"><div class="fam-report-row fam-report-head"><b>الفرد</b><span>مهام أُنجزت</span><span>متأخرة</span><span>إنجازات العادات</span><span>أيام دراسة</span><span>دقائق</span></div>${weeklyReport.rows.map(m => `<div class="card fam-report-row"><b>${esc(m.name)}</b><span>${nfmt(m.tasksCompleted)} / ${nfmt(m.tasksDue)}</span><span>${nfmt(m.overdue)}</span><span>${nfmt(m.routineCheckins)}</span><span>${m.studyShared ? nfmt(m.studyDays) : 'خاص'}</span><span>${m.studyShared ? nfmt(m.studyMinutes) : 'خاص'}</span></div>`).join('')}</div></div></section>` : '';
     return `<section class="fam-section"><div class="fam-head"><h3>خطة العيلة</h3><span class="note">${nfmt(tasks.filter(t => t.status !== 'done' && t.scheduled_today !== false).length)} مطلوب اليوم</span></div>
       <p class="fam-note">واجبات وامتحانات وعادات كل فرد. التقدم الدراسي الخاص ما بيظهر للمشرف إلا بموافقتك.</p>
-      ${form}<div class="fam-week-tools"><div class="fam-week-filters">${memberFilter}${subjectFilter}</div><div class="fam-actions"><button class="mini" data-week-nav="-1" aria-label="الأسبوع السابق">السابق</button><span class="note">${weekly ? `${dayLabel(weekly.start)} – ${dayLabel(weekly.end)}` : 'عم يحمّل الأسبوع…'}</span><button class="mini" data-week-nav="1" aria-label="الأسبوع التالي">التالي</button><button class="mini" data-week-nav="0">هذا الأسبوع</button></div></div>
+      ${form ? `<details class="fam-compose" ${editingTask ? 'open' : ''}><summary>${editingTask ? 'تعديل المهمة' : 'إضافة مهمة أو امتحان'}</summary>${form}</details>` : ''}<div class="fam-week-tools"><div class="fam-week-filters">${memberFilter}${subjectFilter}</div><div class="fam-actions"><button class="mini" data-week-nav="-1" aria-label="الأسبوع السابق">السابق</button><span class="note">${weekly ? `${dayLabel(weekly.start)} – ${dayLabel(weekly.end)}` : 'عم يحمّل الأسبوع…'}</span><button class="mini" data-week-nav="1" aria-label="الأسبوع التالي">التالي</button><button class="mini" data-week-nav="0">هذا الأسبوع</button></div></div>
       <div class="fam-week-days">${weekView || '<div class="fam-empty">عم يحمّل مواعيد الأسبوع…</div>'}</div>${report}</section>`;
   }
 
   function render() {
     const root = $('#g-family');
     if (!root || root.dataset.gid !== gid) return;
+    root.querySelectorAll('details[data-family-fold]').forEach(el => foldState.set(gid + ':' + el.dataset.familyFold, el.open));
     if (!data) { root.innerHTML = '<p class="muted">عم يحمّل برنامج العيلة…</p>'; return; }
     const mine = data.members.find(m => m.self);
     const profile = mine?.profile || {};
@@ -165,7 +195,7 @@
     const isManager = ['owner', 'admin'].includes(mine?.role);
     const hasProfile = Boolean(profile.level || profile.year || profile.institution || profile.program || profile.subjects);
     const profileForm = mine ? `
-      <details class="fam-profile" ${isManager ? '' : 'open'}>
+      <details class="fam-profile" data-family-fold="profile" ${isManager ? '' : 'open'}>
         <summary>${isManager ? 'ملفي الدراسي · اختياري للمشرف' : 'ملفي الدراسي'}${isManager && hasProfile ? '<span class="note">معبّى</span>' : ''}</summary>
         <div class="fam-profile-body"><p class="fam-note">${isManager ? 'ما بتحتاج تعبيه لإدارة العيلة. إذا عبّيته، بتضل المشاركة بإيدك.' : 'عبّي مرحلتك وموادك. ما بتظهر للعيلة إلا إذا فعّلت مشاركة الملخص.'}</p>
         <form class="fam-form" data-family-form>
@@ -200,16 +230,60 @@
         <label>التاريخ<input class="field" name="study_date" type="date" value="${today()}" required></label>
         <div class="fam-actions"><button class="btn" type="submit">سجّل دراستي</button></div><span class="fam-err" data-daily-error role="status"></span>
       </form><div class="fam-daily-list">${dailyRows}</div></section>`;
-    root.innerHTML = `${taskSection()}${profileForm}${dailySection}
+    const dueTasks = tasks.filter(t => t.scheduled_today !== false && t.status !== 'done');
+    const overdue = dueTasks.filter(t => (!t.repeat_rule || t.repeat_rule === 'once') && t.due_date < today());
+    const overview = `<div class="fam-overview" aria-label="نظرة عامة على العيلة"><div><span>أفراد العيلة</span><strong>${nfmt(data.members.length)}</strong></div><div><span>المهام المطلوبة</span><strong>${nfmt(dueTasks.length)}</strong></div><div><span>المهام المتأخرة</span><strong>${nfmt(overdue.length)}</strong></div><div><span>مواد الدراسة</span><strong>${nfmt(materials.length)}</strong></div></div>`;
+    root.innerHTML = `${overview}
       <section class="fam-section"><div class="fam-head"><h3>أفراد العيلة</h3><span class="note">${nfmt(data.members.length)} أفراد</span></div>
-        <p class="fam-note">كل فرد بيحتفظ بخطته الخاصة. الملخصات بتظهر بس بموافقة صاحب الحساب.</p><div class="fam-members">${ownRow}${people || '<div class="fam-empty">إنت أول فرد بمساحة العيلة. اعمل رابط دعوة من «دعوة أفراد العيلة» بالأسفل.</div>'}</div></section>
-      <section class="fam-section"><div class="fam-head"><h3>مواد وملفات الدراسة</h3><span class="note">${nfmt(materials.length)} اسم</span></div>
+        <p class="fam-note">كل فرد بيحتفظ بخطته الخاصة. الملخصات بتظهر بس بموافقة صاحب الحساب.</p><div class="fam-people-grid">${ownRow}${people || '<div class="fam-empty">إنت أول فرد بمساحة العيلة. اعمل رابط دعوة من «دعوة أفراد العيلة» بالأسفل.</div>'}</div></section>
+      ${taskSection()}${dailySection}${profileForm}<section class="fam-section"><div class="fam-head"><h3>مواد وملفات الدراسة</h3><span class="note">${nfmt(materials.length)} اسم</span></div>
         <p class="fam-note">سجّلوا أسماء الملازم والمحاضرات ومادتها لتظهر لكل أفراد العيلة. أضف الملفات لاحقاً بطريقتك.</p>
         <form class="fam-upload card" data-material-form>
           <label>اسم الملزمة أو المحاضرة<input class="field" name="title" maxlength="40" placeholder="مثلاً: ملزمة الفصل الأول" required></label>
           <label>المادة<input class="field" name="subject" maxlength="60" placeholder="رياضيات"></label>
           <div class="fam-actions"><button class="btn" type="submit" ${busy ? 'disabled' : ''}>أضف الاسم</button></div><span class="fam-err" data-material-error role="status"></span>
         </form><div class="fam-files">${materialRows}</div></section>`;
+    // Keep headings visible; expose detail only on demand. State survives data refreshes.
+    const jumps = document.createElement('nav'); jumps.className = 'fam-jumps'; jumps.setAttribute('aria-label', 'أقسام مساحة العيلة');
+    [...root.querySelectorAll('section.fam-section')].forEach((section, index) => {
+      const head = section.querySelector(':scope > .fam-head'); if (!head) return;
+      const label = head.querySelector('h3')?.textContent || 'تفاصيل';
+      const key = 'section-' + index;
+      const fold = document.createElement('details'); fold.className = 'fam-section fam-fold'; fold.dataset.familyFold = key;
+      fold.open = foldState.get(gid + ':' + key) ?? ['أفراد العيلة', 'خطة العيلة'].includes(label);
+      const summary = document.createElement('summary'); summary.append(head);
+      const body = document.createElement('div'); body.className = 'fam-fold-body';
+      while (section.firstChild) body.append(section.firstChild);
+      fold.append(summary, body); section.replaceWith(fold);
+      if (fold.parentElement === root) {
+        const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
+        button.addEventListener('click', () => { fold.open = true; fold.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }); });
+        jumps.append(button);
+      }
+    });
+    const profileFold = root.querySelector('[data-family-fold="profile"]');
+    if (profileFold && foldState.has(gid + ':profile')) profileFold.open = foldState.get(gid + ':profile');
+    root.querySelectorAll('[data-daily-form],[data-material-form]').forEach(form => {
+      const fold = document.createElement('details'); fold.className = 'fam-compose';
+      const key = form.hasAttribute('data-daily-form') ? 'daily-form' : 'material-form'; fold.dataset.familyFold = key;
+      fold.open = foldState.get(gid + ':' + key) ?? false;
+      const summary = document.createElement('summary'); summary.textContent = key === 'daily-form' ? 'سجّل شو درست اليوم' : 'أضف اسم ملزمة أو محاضرة';
+      form.before(fold); fold.append(summary, form);
+    });
+    root.querySelectorAll('.fam-week-day').forEach(day => {
+      const heading = day.querySelector('h4'); if (!heading) return;
+      const fold = document.createElement('details'); fold.className = day.className + ' fam-fold';
+      const key = 'day-' + heading.textContent; fold.dataset.familyFold = key;
+      fold.open = foldState.get(gid + ':' + key) ?? day.classList.contains('is-today');
+      const summary = document.createElement('summary'); summary.append(heading); fold.append(summary);
+      while (day.firstChild) fold.append(day.firstChild);
+      day.replaceWith(fold);
+    });
+    const spaceId = gid;
+    root.querySelectorAll('details[data-family-fold]').forEach(fold => {
+      fold.addEventListener('toggle', () => foldState.set(spaceId + ':' + fold.dataset.familyFold, fold.open));
+    });
+    root.prepend(jumps);
   }
 
   async function load() {

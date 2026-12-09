@@ -171,8 +171,8 @@
         <div class="sec-head"><h2>${esc(d.group.name)}</h2><span class="note num">${d.members.length} أفراد</span></div>
       </div>
       <div class="sec" id="g-family" data-gid="${d.group.id}"></div>
-      <details class="fold" ${window.X5Nav.fold('g-members', true)}>
-        <summary><h2>الأعضاء</h2><span class="note num">${d.members.length}</span></summary><div class="foldbody">
+      <details class="fold" ${window.X5Nav.fold('g-members', false)}>
+        <summary><h2>إدارة الأعضاء</h2><span class="note num">${d.members.length}</span></summary><div class="foldbody">
         ${can(my, 'rename') ? `<details><summary>غيّر الاسم</summary><form class="g-form" data-gform="rename" style="margin-top:8px"><input class="field" name="name" maxlength="40" value="${esc(d.group.name)}" required><button class="btn ghost" type="submit">احفظ</button></form></details>` : ''}
         <div class="list">${d.members.map(memberRow).join('')}</div>
       </div></details>

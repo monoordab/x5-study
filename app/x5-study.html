@@ -1,31 +1,22 @@
 <title>X5 Plan</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400&family=Rubik:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400&family=Tajawal:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: five sections (اليوم، دراستي، ديني، العيلة، المزيد) in a bottom bar on phones and a side bar on wide screens.
    Each section is split by pill sub-tabs; one main action button per screen. Flat cards, one accent. */
-/* X5 identity: deep midnight navy, warm paper light theme, ember coral actions and clear teal progress. */
+/* Family identity: forest green, paper, Tajawal. Dark variant preserves the same palette. */
 :root{
-  --bg:#080D18; --surface:#101827; --raised:#192438; --sunk:#222F44; --ink:#F6F5F1; --muted:#C0C9D7; --faint:#9AA9BD; --line:#39475B;
-  --accent:#FF7657; --soft:#30232B; --on-accent:#19131A; --accent-ink:#FFAA91;
-  --done:#57D9B0; --ok:#57D9B0; --warn:#FFC16B;
-  --d-lang:#57D9B0; --d-code:#A5AEFF; --d-deen:#F5C96B; --d-read:#F29DB7; --d-todo:#FF7657;
-  --display:"Rubik","Segoe UI",Tahoma,system-ui,sans-serif;
-  --body:"Rubik","Segoe UI",Tahoma,system-ui,sans-serif;
-  --quran:"Amiri","Traditional Arabic","Rubik",serif;
-  --r:14px; color-scheme:dark;
+ --bg:#f4f5f2;--surface:#ffffff;--raised:#eef3ed;--sunk:#e7ece5;--ink:#17231f;--muted:#52645b;--faint:#627269;--line:#dce4dc;
+ --accent:#315f4d;--soft:#e8f1eb;--on-accent:#ffffff;--accent-ink:#315f4d;--done:#315f4d;--ok:#315f4d;--warn:#8a6727;
+ --d-lang:#315f4d;--d-code:#526d91;--d-deen:#8a6727;--d-read:#975b4b;--d-todo:#315f4d;
+ --display:"Tajawal","Segoe UI",Tahoma,sans-serif;--body:"Tajawal","Segoe UI",Tahoma,sans-serif;--quran:"Amiri","Traditional Arabic",serif;--r:18px;color-scheme:light;
 }
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
-  --bg:#F3F0E8; --surface:#FFFEFA; --raised:#F7F4EC; --sunk:#EAE5D9; --ink:#182436; --muted:#48576A; --faint:#647286; --line:#D3CCBE;
-  --accent:#C94F35; --soft:#F8E3DB; --on-accent:#FFFFFF; --accent-ink:#A43D29;
-  --done:#087B61; --ok:#087B61; --warn:#9A570D;
-  --d-lang:#087B61; --d-code:#4C56B3; --d-deen:#9B6B06; --d-read:#A53860; --d-todo:#C94F35; color-scheme:light}}
-:root[data-theme="light"]{
-  --bg:#F3F0E8; --surface:#FFFEFA; --raised:#F7F4EC; --sunk:#EAE5D9; --ink:#182436; --muted:#48576A; --faint:#647286; --line:#D3CCBE;
-  --accent:#C94F35; --soft:#F8E3DB; --on-accent:#FFFFFF; --accent-ink:#A43D29;
-  --done:#087B61; --ok:#087B61; --warn:#9A570D;
-  --d-lang:#087B61; --d-code:#4C56B3; --d-deen:#9B6B06; --d-read:#A53860; --d-todo:#C94F35; color-scheme:light}
+:root[data-theme="dark"]{
+ --bg:#101a16;--surface:#18251e;--raised:#223329;--sunk:#2c4033;--ink:#f1f5ee;--muted:#bdcbbf;--faint:#a5b8a9;--line:#3c5143;
+ --accent:#d8e66e;--soft:#2d402b;--on-accent:#17231f;--accent-ink:#d8e66e;--done:#9ccba7;--ok:#9ccba7;--warn:#edc783;
+ --d-lang:#9ccba7;--d-code:#a6bad6;--d-deen:#edc783;--d-read:#deb09f;--d-todo:#d8e66e;color-scheme:dark;
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 :root{--c:var(--accent);--cs:var(--soft)}
@@ -451,24 +442,43 @@ form.add{display:grid;grid-template-columns:2fr 1.4fr 110px auto;gap:8px}
 .settings .card{display:flex;flex-direction:column;gap:10px}
 .rules{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.bar i,.fold>summary::after,.fold::details-content{transition:none}.view,.sub{animation:none!important}.tap:active{transform:none}}
+/* Shared family dashboard surfaces */
+@media(min-width:900px){.navitem:not(:has(.tab[aria-selected="true"])) .navsubs{display:none}}
+@media(max-width:560px){header{flex-wrap:wrap}header .brand{min-width:110px}.fam-overview strong{font-size:1.35rem!important;margin-top:3px!important}}
+
+::selection{background:var(--soft);color:var(--accent-ink)}
+html{scrollbar-color:var(--line) var(--bg)}
+input,textarea{caret-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
+.wrap{max-width:1160px;gap:26px}
+.card,.stat,.tile{border-color:var(--line);border-radius:18px}
+.btn,.fab{border-radius:13px;font-weight:700}
+.btn:hover,.fab:hover{filter:brightness(.94)}
+.tab[aria-selected="true"]{background:var(--soft);color:var(--accent-ink);border-radius:12px}
+.nav{border-color:var(--line)}
+.brand h1{font-size:30px}
+.subtab[aria-selected="true"]{background:var(--soft);color:var(--accent-ink)}
+@media(min-width:900px){.nav{width:244px;border-inline-end:1px solid var(--line);padding:30px 19px}.navbrand{padding-bottom:30px}.navsubs{gap:4px}body{padding-inline-start:282px;padding-inline-end:38px}.tab{font-weight:600}.card{box-shadow:0 6px 24px rgba(27,48,38,.025)}}
+@media(max-width:560px){.brand h1{font-size:26px}.nav{padding-inline:10px}.tab{min-height:54px}}
 </style>
 
 <div class="wrap">
 <header>
   <svg class="logo" viewBox="0 0 120 120" role="img" aria-label="X5 Plan">
-    <circle cx="60" cy="60" r="58" fill="#FF6542"/>
-    <path d="M30 38 L56 82 M56 38 L30 82" stroke="#010309" stroke-width="12" stroke-linecap="round" fill="none"/>
-    <path d="M92 40 H72 L69 58 Q75 54 82 55 Q93 57 93 68 Q93 82 80 82 Q71 82 66 75" stroke="#010309" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <rect x="2" y="2" width="116" height="116" rx="34" fill="#315f4d"/>
+    <path d="M30 38 L56 82 M56 38 L30 82" stroke="#ffffff" stroke-width="12" stroke-linecap="round" fill="none"/>
+    <path d="M92 40 H72 L69 58 Q75 54 82 55 Q93 57 93 68 Q93 82 80 82 Q71 82 66 75" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   </svg>
   <div class="brand"><h1 id="pageTitle">اليوم</h1><span class="status" id="status">جاري التحميل…</span></div>
+  <button class="mini" id="themeToggle" type="button" aria-label="تبديل المظهر">المظهر الداكن</button>
   <button class="fab" id="fab" type="button">مهمة جديدة</button>
 </header>
 
 <nav class="nav" aria-label="الأقسام">
   <div class="navbrand"><svg viewBox="0 0 120 120" aria-hidden="true">
-    <circle cx="60" cy="60" r="58" fill="#FF6542"/>
-    <path d="M30 38 L56 82 M56 38 L30 82" stroke="#010309" stroke-width="12" stroke-linecap="round" fill="none"/>
-    <path d="M92 40 H72 L69 58 Q75 54 82 55 Q93 57 93 68 Q93 82 80 82 Q71 82 66 75" stroke="#010309" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <rect x="2" y="2" width="116" height="116" rx="34" fill="#315f4d"/>
+    <path d="M30 38 L56 82 M56 38 L30 82" stroke="#ffffff" stroke-width="12" stroke-linecap="round" fill="none"/>
+    <path d="M92 40 H72 L69 58 Q75 54 82 55 Q93 57 93 68 Q93 82 80 82 Q71 82 66 75" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   </svg><span dir="ltr">X5 Plan</span></div>
   <div class="navitem"><button class="tab" role="tab" data-sec="home" id="tab-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM8 12l3 3 5-6"/></svg><span>اليوم</span></button><div class="navsubs"><button data-view="home">يومي</button><button data-view="todo">مهامي</button><button data-view="habits">عاداتي</button><button data-view="summary">ملخّصي</button></div></div>
   <div class="navitem"><button class="tab" role="tab" data-sec="study" id="tab-study"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a3 3 0 013-2h13v15H7a3 3 0 00-3 3zM4 5v16"/></svg><span>دراستي</span></button><div class="navsubs" id="studyNav"></div></div>
@@ -1127,7 +1137,6 @@ function renderToday(){
     rows.splice(rows.findIndex(r=>r.id==='lang'),1,study);
     rows.splice(rows.findIndex(r=>r.id==='code'),1);
     rows[1].sub=`الورد ${qt}/${qGoal()} صفحة`+(Object.keys(state.hifz.pages).length?` · حفظ ومراجعة: باقي ${hl} صفحة`:'');
-    if(!cs.length&&state.courses.some(c=>isSec(c.cat)))rows.splice(rows.findIndex(r=>r.id==='lang'),1);
     if(!cs.length)rows.splice(rows.findIndex(r=>r.id==='lang'),1);
     if(!state.books.length)rows.splice(rows.findIndex(r=>r.id==='read'),1);
     rows[1].sub=`الورد ${qt}/${qGoal()} صفحة`;
@@ -1138,7 +1147,7 @@ function renderToday(){
     return {id:s.id,cat:s.id,on:!!dd[s.id],chk:`data-done="${s.id}"`,ttl:CATS[s.id],
       sub:`<span class="pair">${L.slice(0,3).map(c=>`<span>${esc(c.name)} <b class="num">${v(c.id)}/${perDay(c)}</b></span>`).join('')}</span>`,
       acts:L.slice(0,3).map(c=>`<button class="step plus" data-t="${c.id}" data-d="1" ${dis}>+ ${esc(c.name.length>12?c.name.slice(0,12)+'…':c.name)}</button>`).join('')}}).filter(Boolean);
-  rows.splice(rows.findIndex(r=>r.id==='read'),0,...own);
+  rows.splice(rows.findIndex(r=>r.id==='masaa'),0,...own);
   /* the user's habits that fall on today */
   state.habits.filter(h=>habDue(h,k)).forEach(h=>{
     const c=habCount(h,k),done=c>=h.target,st=habStreak(h);
@@ -2243,6 +2252,9 @@ if(BASIC){
   $('#rulesBox').hidden=true;
   $('#fcFront').placeholder='الكلمة أو المصطلح';$('#fcFront').dir='auto';
 }
+const setTheme=dark=>{document.documentElement.dataset.theme=dark?'dark':'light';$('#themeToggle').textContent=dark?'المظهر الفاتح':'المظهر الداكن';$('#themeToggle').setAttribute('aria-pressed',String(dark))};
+try{setTheme(localStorage.getItem('x5-theme')==='dark')}catch(_){setTheme(false)}
+$('#themeToggle').addEventListener('click',()=>{const dark=document.documentElement.dataset.theme!=='dark';setTheme(dark);try{localStorage.setItem('x5-theme',dark?'dark':'light')}catch(_){}});
 showSub('deen',SUB.deen);showSub('tools',SUB.tools);show(location.hash.slice(1));renderAll();bootAction();
 if(!ONLINE){loadLocal()}
 else (async()=>{
