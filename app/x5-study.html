@@ -460,6 +460,39 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 .subtab[aria-selected="true"]{background:var(--soft);color:var(--accent-ink)}
 @media(min-width:900px){.nav{width:244px;border-inline-end:1px solid var(--line);padding:30px 19px}.navbrand{padding-bottom:30px}.navsubs{gap:4px}body{padding-inline-start:282px;padding-inline-end:38px}.tab{font-weight:600}.card{box-shadow:0 6px 24px rgba(27,48,38,.025)}}
 @media(max-width:560px){.brand h1{font-size:26px}.nav{padding-inline:10px}.tab{min-height:54px}}
+
+/* Workspace shell and daily agenda */
+.wrap>header{padding:18px clamp(14px,2.4vw,30px);border:1px solid var(--line);border-radius:20px;background:var(--surface);gap:12px}
+.brand .section-path{display:block;color:var(--accent-ink);font-size:.77rem;font-weight:700}
+.brand .section-path[hidden]{display:none}
+.brand h1{line-height:1.3}
+#view-home .daybar{background:#234d40;color:white;padding:clamp(18px,3vw,34px);border-radius:20px;gap:12px}
+#view-home .daybar .line{color:white;align-items:center;font-size:1.08rem;font-weight:700}
+#view-home .daybar .meta{color:#d5e8dd}
+#view-home .daybar .bar{background:#41685a}
+#view-home .daybar .bar i{background:#b4e6bd}
+.agenda-content,.agenda-aside{min-width:0;display:grid;align-content:start;gap:16px}
+.agenda-aside:has(#homeCards:empty):has(#familyAlerts:empty),.agenda-aside>:empty{display:none}
+#g-family nav.fam-jumps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px;border:1px solid var(--line);border-radius:15px;background:var(--sunk)}
+#g-family nav.fam-jumps button{border:0;border-radius:10px;min-height:44px;background:transparent;color:var(--muted);font:inherit;font-weight:600}
+#g-family nav.fam-jumps button[aria-pressed=true]{background:var(--surface);color:var(--accent-ink);box-shadow:0 1px 5px #132d2020}
+@media(min-width:1050px){
+#view-home:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.46fr);align-items:start}
+#view-home .daybar{grid-column:1/-1}
+.agenda-content{grid-column:1;grid-row:2}
+.agenda-aside{grid-column:2;grid-row:2}
+#view-home:has(#homeCards:empty):has(#familyAlerts:empty){grid-template-columns:1fr}
+}
+@media(min-width:900px){
+.nav{background:#203f35;color:#fff}
+.nav .tab,.nav .navsubs button{color:#dbebe2}
+.nav .tab[aria-selected=true],.nav .navsubs button[aria-selected=true],.nav button:hover{background:#385d4e;color:white}
+.navbrand{border-bottom:1px solid #547063;margin-bottom:16px}
+}
+@media(max-width:600px){
+#g-family nav.fam-jumps{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wrap>header{gap:8px;padding:12px}.wrap>header .brand{flex:1}
+}
 </style>
 
 <div class="wrap">
@@ -469,7 +502,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
     <path d="M30 38 L56 82 M56 38 L30 82" stroke="#ffffff" stroke-width="12" stroke-linecap="round" fill="none"/>
     <path d="M92 40 H72 L69 58 Q75 54 82 55 Q93 57 93 68 Q93 82 80 82 Q71 82 66 75" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   </svg>
-  <div class="brand"><h1 id="pageTitle">اليوم</h1><span class="status" id="status">جاري التحميل…</span></div>
+  <div class="brand"><span class="section-path" id="sectionPath" hidden></span><h1 id="pageTitle">اليوم</h1><span class="status" id="status">جاري التحميل…</span></div>
   <button class="mini" id="themeToggle" type="button" aria-label="تبديل المظهر">المظهر الداكن</button>
   <button class="fab" id="fab" type="button">مهمة جديدة</button>
 </header>
@@ -495,10 +528,8 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
     <div class="bar"><i id="dayBar" style="width:0"></i></div>
     <span class="meta" id="weekPill"></span>
   </div>
-  <div id="homeCards"></div>
-  <div id="familyAlerts"></div>
-  <div id="today"></div>
-  <div class="list todostrip" id="todayTodos" hidden></div>
+  <aside class="agenda-aside" aria-label="تنبيهات ومواعيد"><div id="homeCards"></div><div id="familyAlerts"></div></aside>
+  <div class="agenda-content"><div id="today"></div><div class="list todostrip" id="todayTodos" hidden></div></div>
 </div>
 
 <!-- ملخّصي -->
@@ -1762,7 +1793,11 @@ function show(v){
   document.querySelectorAll('.nav .tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.sec===sec)));
   /* a section opens where you left it; "اليوم" and "المزيد" always open on their first screen */
   if(sec==='study')LAST.study=v;
-  $('#pageTitle').textContent=SEC_TITLE[sec];
+  const pages = sec==='study' ? studySubs() : HOME_SUBS;
+  const title = pages.find(([id])=>id===v)?.[1] || ({tools:'الأدوات',admin:'الإدارة'})[v] || SEC_TITLE[sec];
+  $('#pageTitle').textContent=title;
+  $('#sectionPath').textContent=SEC_TITLE[sec];
+  $('#sectionPath').hidden=title===SEC_TITLE[sec] || v==='home';
   renderSubs();markSubs();renderAction();
   if(own)renderSecView();
   if(v==='tools')renderHeat();
