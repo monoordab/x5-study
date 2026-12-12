@@ -184,6 +184,19 @@ New basic plans include the default adhkar list and a two-page Quran daily targe
 dashboard shows only aggregate religious and activity totals. Detailed daily study notes are visible to family managers only
 after the member turns on the separate daily-log sharing option.
 
+## Family stars, prayer schedule, and rewards
+
+- Every active family member gets an individual star ledger and wallet. New accounts start at zero and use the same
+  rules as existing members once they join the family space.
+- Earned stars are capped at five per member per local day across study logs, family tasks/routines, and on-time prayers.
+- The family owner/admin sets a prayer schedule per day for a selected Friday-to-Thursday week. Each prayer has its own
+  adhan time and grace period; defaults are 30 minutes for Fajr and 25 for other prayers.
+- Members can log each prayer once per day. Only logs within the configured grace period earn a star.
+- A star is valued at 10 new Syrian pounds for cash/credit requests. Shop requests reserve their stars while pending;
+  only family managers can approve or deny them, and a denial returns the reserved stars.
+- The family comparison screen shows active members' weekly earned stars and prayer on-time totals. Reward requests are
+  visible only to the requesting member and family managers.
+
 ## Limits
 
 - Every invite link is unique (16 random characters) and works **once**; the server claims the use before adding the

@@ -7,11 +7,12 @@
   const nfmt = n => Number(n || 0).toLocaleString('ar-SY-u-nu-latn');
   const date = n => n ? new Date(n).toLocaleDateString('ar-SY-u-nu-latn', { day: 'numeric', month: 'short' }) : 'ما تزامن بعد';
   const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-  const weekStart = () => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + weekOffset * 7); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const weekStart = () => { const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)+weekOffset*7); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+  const prayerWeekStart = () => { const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+2)%7)+rewardWeekOffset*7);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
   const dayLabel = value => new Date(value + 'T12:00:00').toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'short' });
   const size = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} ك.ب` : `${(n / 1024 / 1024).toFixed(1)} م.ب`;
   const weekdays = [['0', 'أحد'], ['1', 'إثنين'], ['2', 'ثلاثاء'], ['3', 'أربعاء'], ['4', 'خميس'], ['5', 'جمعة'], ['6', 'سبت']];
-  let gid = '', data = null, materials = [], tasks = [], daily = [], weekly = null, weeklyReport = null, canManage = false, busy = false, editingTask = null, alertsAt = 0, alertsBusy = false, weekOffset = 0, weekMember = '', weekSubject = '', reminder = { enabled: true, time: '18:00' }, reminderBusy = false;
+  let gid = '', data = null, materials = [], tasks = [], daily = [], weekly = null, weeklyReport = null, rewards = null, rewardMode = 'overview', canManage = false, busy = false, editingTask = null, alertsAt = 0, alertsBusy = false, weekOffset = 0, rewardWeekOffset = 0, weekMember = '', weekSubject = '', reminder = { enabled: true, time: '18:00' }, reminderBusy = false;
 
   const style = document.createElement('style');
   const foldState = new Map();
@@ -62,6 +63,18 @@
     .fam-share input{width:20px;height:20px;flex:none;accent-color:var(--accent);margin-top:2px}
     .fam-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .fam-members{display:grid;gap:8px}
+    .fam-wallet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .fam-rank{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:50%;background:var(--soft);color:var(--accent-ink)}
+    .fam-wallet>div{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+    .fam-wallet small{display:block;color:var(--muted)}.fam-wallet b{font-size:1.55rem;font-variant-numeric:tabular-nums}
+    .fam-prayer-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+    .fam-prayer{display:grid;gap:7px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:center;min-width:0}
+    .fam-prayer[data-done="true"]{background:var(--soft);border-color:var(--accent)}
+    .fam-schedule-grid{display:grid;gap:10px;overflow:auto}.fam-schedule-day{display:grid;grid-template-columns:110px repeat(5,minmax(100px,1fr));gap:7px;align-items:end;min-width:700px}
+    .fam-schedule-day label{display:grid;gap:4px;font-size:.73rem;color:var(--muted)}
+    .fam-reward-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+    @media(max-width:600px){.fam-wallet{grid-template-columns:repeat(3,minmax(0,1fr))}.fam-wallet>div{padding:10px 7px}.fam-wallet b{font-size:1.1rem}.fam-prayer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
     .fam-task-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:end}
     .fam-task-form label{display:flex;flex-direction:column;gap:5px;font-size:.8rem;color:var(--muted);min-width:0}
     .fam-task-form .task-title{grid-column:span 2}
@@ -183,6 +196,26 @@
       <div class="fam-week-days">${weekView || '<div class="fam-empty">عم يحمّل مواعيد الأسبوع…</div>'}</div>${report}</section>`;
   }
 
+  function renderRewardsPanel() {
+    if(!rewards)return '<p class="fam-empty">عم يحمّل رصيد النجوم…</p>';
+    const names={fajr:'الفجر',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
+    const prayerMap=new Map((rewards.schedule||[]).map(x=>[x.study_date+':'+x.prayer,x]));
+    const logMap=new Map((rewards.prayers||[]).map(x=>[x.study_date+':'+x.prayer,x]));
+    const start=rewards.weekStart,days=Array.from({length:7},(_,i)=>new Date(Date.parse(start+'T00:00:00Z')+i*864e5).toISOString().slice(0,10));
+    const defaults={fajr:['05:00',30],dhuhr:['12:00',25],asr:['15:15',25],maghrib:['18:00',25],isha:['19:30',25]};
+    const prayerCards=names?Object.entries(names).map(([p,label])=>{const record=logMap.get(today()+':'+p),entry=prayerMap.get(today()+':'+p);return `<div class="fam-prayer" data-done="${!!record}"><b>${label}</b><small>${entry?`الأذان ${esc(entry.adhan_time)} · ${entry.grace_minutes} د`: 'ما تحدد وقتها'}</small>${record?`<span>${record.on_time?'حاضر ✓':'تسجّلت'}</span>`:`<button class="mini" data-prayer-log="${p}" ${!entry?'disabled':''}>سجّل الصلاة</button>`}</div>`}).join(''):'';
+    const scheduleForm=rewards.canManage?`<details class="fam-compose"><summary>إعداد أوقات الصلاة للأسبوع</summary><p class="fam-note">الفجر افتراضياً 30 دقيقة، وباقي الصلوات 25 دقيقة. عدّل الوقت والمهلة لكل يوم إذا لزم.</p><form data-prayer-schedule-form><input type="hidden" name="start" value="${start}"><div class="fam-schedule-grid">${days.map((day,i)=>`<div class="fam-schedule-day"><b>${dayLabel(day)}</b>${Object.entries(names).map(([p,label])=>{const v=prayerMap.get(day+':'+p);return `<label>${label}<input class="field" type="time" name="${i}_${p}_time" value="${esc(v?.adhan_time||defaults[p][0])}" required><input class="field" type="number" min="0" max="60" name="${i}_${p}_grace" value="${Number(v?.grace_minutes??defaults[p][1])}" aria-label="مهلة ${label} بالدقائق"></label>`}).join('')}</div>`).join('')}</div><button class="btn" type="submit">احفظ جدول الأسبوع</button><span class="fam-err" data-prayer-schedule-error role="status"></span></form></details>`:'';
+    const items=(rewards.items||[]).map(item=>`<div class="fam-reward-row"><span><b>${esc(item.title)}</b><small class="fam-note">${nfmt(item.stars)} نجمة · ${item.reward_type==='gift'?'هدية عشوائية':item.reward_type==='cash'?'كاش':'رصيد'}</small></span><button class="mini" data-reward-item="${item.id}" ${rewards.balance<item.stars?'disabled':''}>اطلبها</button></div>`).join('')||'<p class="fam-empty">المتجر لسا فاضي؛ المشرف بيضيف المكافآت هون.</p>';
+    const requests=(rewards.requests||[]).map(r=>`<div class="fam-reward-row"><span><b>${esc(r.name||'طلبك')} · ${esc(r.title)}</b><small class="fam-note">${nfmt(r.stars)} نجمة · ${r.amount_syp?nfmt(r.amount_syp)+' ليرة سورية جديدة':''} · ${r.status==='pending'?'بانتظار الموافقة':r.status==='approved'?'تمت الموافقة':'مرفوض'}</small></span>${rewards.canManage&&r.status==='pending'?`<span class="fam-actions"><button class="mini" data-reward-resolve="approved" data-request-id="${r.id}">وافق</button><button class="mini weak" data-reward-resolve="denied" data-request-id="${r.id}">ارفض</button></span>`:''}</div>`).join('')||'<p class="fam-empty">ما في طلبات مكافآت.</p>';
+    return `<section class="fam-section"><div class="fam-head"><h3>النجوم والمتجر</h3><div class="fam-actions"><button class="mini" data-reward-week="-1" aria-label="الأسبوع السابق">السابق</button><span class="note">${dayLabel(start)} – ${dayLabel(rewards.weekEnd)}</span><button class="mini" data-reward-week="1" aria-label="الأسبوع التالي">التالي</button><button class="mini" data-reward-week="0">هذا الأسبوع</button></div></div><div class="fam-wallet"><div><small>رصيدك</small><b>${nfmt(rewards.balance)} ⭐</b></div><div><small>كسبت اليوم</small><b>${nfmt(rewards.earnedToday)} / 5</b></div><div><small>قيمة النجمة</small><b>10 ل.س</b></div></div><h3>صلوات اليوم</h3><div class="fam-prayer-grid">${prayerCards}</div>${scheduleForm}<h3>المتجر</h3><div class="fam-members">${items}</div><details class="fam-compose"><summary>اطلب كاش أو رصيد</summary><form class="fam-reward-form" data-cash-request><label>النوع<select class="field" name="reward_type"><option value="cash">كاش</option><option value="credit">رصيد</option></select></label><label>عدد النجوم<input class="field" type="number" name="stars" min="1" max="${Math.max(1,rewards.balance)}" value="1" required></label><label>الاسم أو توضيح<input class="field" name="title" maxlength="80" placeholder="اختياري"></label><button class="btn" type="submit" ${rewards.balance<1?'disabled':''}>أرسل الطلب · ${nfmt(rewards.balance)} متاح</button><span class="fam-err" data-reward-error role="status"></span></form></details>${rewards.canManage?`<details class="fam-compose"><summary>أضف مكافأة للمتجر</summary><form class="fam-reward-form" data-add-reward><label>اسم المكافأة<input class="field" name="title" maxlength="80" placeholder="مثلاً: هدية عشوائية" required></label><label>النوع<select class="field" name="reward_type"><option value="gift">هدية عشوائية</option><option value="cash">كاش</option><option value="credit">رصيد</option></select></label><label>الكلفة بالنجوم<input class="field" name="stars" type="number" min="1" max="100" value="5" required></label><button class="btn" type="submit">أضف للمتجر</button><span class="fam-err" data-add-reward-error role="status"></span></form></details>`:''}<h3>طلبات المكافآت</h3><div>${requests}</div></section>`;
+  }
+
+  function renderResultsPanel() {
+    if(!rewards)return '<p class="fam-empty">عم يحمّل نتائج الأسبوع…</p>';
+    const rows=(rewards.standings||[]).map((m,i)=>`<article class="card fam-person"><div class="fam-person-head"><b class="fam-rank">${i+1}</b><div class="fam-person-title"><b>${esc(m.name)}${m.id===data?.me?' · إنت':''}</b><small>${nfmt(m.earned_week)} نجمة هالأسبوع · ${nfmt(m.balance)} بالرصيد</small></div><span class="fam-stars">${nfmt(m.prayers_on_time)} / ${nfmt(m.prayers)} صلاة بوقتها</span></div></article>`).join('')||'<p class="fam-empty">ما في نتائج لسا.</p>';
+    return `<section class="fam-section"><div class="fam-head"><h3>مقارنة ونتائج العيلة</h3><span class="note">${dayLabel(rewards.weekStart)} – ${dayLabel(rewards.weekEnd)}</span></div><p class="fam-note">إنجازات الأسبوع لكل أفراد العيلة. الترتيب حسب النجوم المكتسبة، وبعدها الصلوات المسجّلة بوقتها.</p><div class="fam-members">${rows}</div><details class="fam-compose"><summary>كيف بتنحسب النتائج؟</summary><p class="fam-note">النجوم من المهام والعادات وتسجيل الدراسة والصلاة ضمن حد أقصى 5 نجوم باليوم. الصلاة بوقتها تُحسب حسب جدول الأسبوع اللي حطه المشرف. الرصيد يشمل النجوم المكتسبة والمصروفة.</p></details></section>`;
+  }
+
   function render() {
     const root = $('#g-family');
     if (!root || root.dataset.gid !== gid) return;
@@ -214,11 +247,11 @@
       if (m.self) return '';
       const p = m.profile;
       const degree = p ? [levelName[p.level] || p.level, p.year, p.program, p.institution].filter(Boolean).join(' · ') : '';
-      return `<article class="card fam-person"><div class="fam-person-head"><span class="g-av" style="background:${esc(m.color || '#8C96FF')}">${esc((m.name || '?').trim()[0])}</span><div class="fam-person-title"><b>${esc(m.name)}</b><small>${p ? esc(degree || 'ملف دراسي') : 'ما شارك ملفه الدراسي مع العيلة'}</small></div><span class="fam-stars" title="نجمة عن كل مهمة عائلية اكتملت">⭐ ${nfmt(m.stars)}</span></div>
+      return `<article class="card fam-person"><div class="fam-person-head"><span class="g-av" style="background:${esc(m.color || '#8C96FF')}">${esc((m.name || '?').trim()[0])}</span><div class="fam-person-title"><b>${esc(m.name)}</b><small>${p ? esc(degree || 'ملف دراسي') : 'ما شارك ملفه الدراسي مع العيلة'}</small></div><span class="fam-stars" title="نجوم إنجاز المهام والعادات السابقة">⭐ ${nfmt(m.stars)}</span></div>
         ${p?.subjects ? `<p class="fam-note">المواد: ${esc(p.subjects)}</p>` : ''}
         ${m.summary ? summaryView({ ...m.summary, updatedAt: m.lastSync }) : ''}</article>`;
     }).join('');
-    const ownRow = mine && !isManager ? `<article class="card fam-person"><div class="fam-person-head"><div class="fam-person-title"><b>تقدّمي</b><small>${mine.shared && mine.summary ? 'ملخص الأسبوع مشارك مع العيلة' : 'ملخص الأسبوع خاص'}</small></div><span class="fam-stars" title="نجمة عن كل مهمة عائلية اكتملت">⭐ ${nfmt(mine.stars)}</span></div>${mine.shared && mine.summary ? summaryView({ ...mine.summary, updatedAt: mine.lastSync }) : ''}</article>` : '';
+    const ownRow = mine && !isManager ? `<article class="card fam-person"><div class="fam-person-head"><div class="fam-person-title"><b>تقدّمي</b><small>${mine.shared && mine.summary ? 'ملخص الأسبوع مشارك مع العيلة' : 'ملخص الأسبوع خاص'}</small></div><span class="fam-stars" title="نجوم إنجاز المهام والعادات السابقة">⭐ ${nfmt(mine.stars)}</span></div>${mine.shared && mine.summary ? summaryView({ ...mine.summary, updatedAt: mine.lastSync }) : ''}</article>` : '';
     const materialRows = materials.length ? materials.map(m => `<article class="card fam-file"><div><b>${esc(m.title)}</b><span class="fam-file-meta">${[m.subject, m.owner_name, date(m.created_at)].filter(Boolean).map(esc).join(' · ')}</span></div>${m.owner_id === data.me || ['owner', 'admin'].includes(mine?.role) ? `<button class="mini weak" data-material-delete="${esc(m.id)}">احذف الاسم</button>` : ''}</article>`).join('') : '<div class="fam-empty">أضف أسماء الملازم والمحاضرات هون، والملفات بترتبها لاحقاً.</div>';
     const dailyRows = daily.length ? daily.map(e => `<article class="card fam-daily-entry"><div><b>${esc(e.name)} · ${esc(e.subject || 'دراسة')}</b><small>${esc(e.activity)} · ${nfmt(e.minutes)} دقيقة · ${date(Date.parse(e.study_date + 'T00:00:00'))}</small></div>${e.user_id === data.me || canManage ? `<button class="mini weak" data-daily-delete="${esc(e.id)}">حذف</button>` : ''}</article>`).join('') : `<div class="fam-empty">${canManage ? 'ما في تسجيلات يومية ظاهرة بعد. بتظهر هون تسجيلات الأفراد اللي فعّلوا مشاركتها.' : 'ما سجلت دراسة اليوم بعد. سجّلها، والمشرف بيشوفها إذا فعّلت مشاركة السجل اليومي.'}</div>`;
     const dailySection = `<section class="fam-section"><div class="fam-head"><h3>${canManage ? 'التقدّم اليومي للعيلة' : 'تقدّمي اليومي'}</h3><span class="note">${nfmt(daily.length)} تسجيل</span></div>
@@ -284,18 +317,25 @@
       fold.addEventListener('toggle', () => foldState.set(spaceId + ':' + fold.dataset.familyFold, fold.open));
     });
     root.prepend(jumps);
+    const main=document.createElement('div');main.dataset.rewardPanel='overview';while(root.firstChild)main.append(root.firstChild);
+    const rewardsScreen=document.createElement('div');rewardsScreen.dataset.rewardPanel='rewards';rewardsScreen.hidden=rewardMode!=='rewards';rewardsScreen.innerHTML=renderRewardsPanel();
+    const resultsScreen=document.createElement('div');resultsScreen.dataset.rewardPanel='results';resultsScreen.hidden=rewardMode!=='results';resultsScreen.innerHTML=renderResultsPanel();
+    main.hidden=rewardMode!=='overview';const tabs=document.createElement('nav');tabs.className='fam-jumps';tabs.setAttribute('aria-label','واجهة العيلة');tabs.innerHTML=`<button type="button" data-family-mode="overview" aria-pressed="${rewardMode==='overview'}">برنامج العيلة</button><button type="button" data-family-mode="rewards" aria-pressed="${rewardMode==='rewards'}">النجوم والمتجر</button><button type="button" data-family-mode="results" aria-pressed="${rewardMode==='results'}">المقارنة والنتائج</button>`;
+    root.append(main,rewardsScreen,resultsScreen);root.prepend(tabs);
   }
 
   async function load() {
     const current = gid;
     const start = weekStart();
-    const [f, d, t, p, w] = await Promise.all([A.api('GET', `groups/${current}/family?today=${today()}`), A.api('GET', `groups/${current}/family/materials`), A.api('GET', `groups/${current}/family/tasks?today=${today()}`), A.api('GET', `groups/${current}/family/daily`), A.api('GET', `groups/${current}/family/week?start=${start}`)]);
+    const rewardStart=prayerWeekStart();
+    const [f,d,t,p,w,rw]=await Promise.all([A.api('GET',`groups/${current}/family?today=${today()}`),A.api('GET',`groups/${current}/family/materials`),A.api('GET',`groups/${current}/family/tasks?today=${today()}`),A.api('GET',`groups/${current}/family/daily`),A.api('GET',`groups/${current}/family/week?start=${start}`),A.api('GET',`groups/${current}/family/rewards?start=${rewardStart}`)]);
     if (current !== gid) return;
     if (f.ok) data = f.data;
     if (d.ok) materials = d.data.materials;
     if (t.ok) { tasks = t.data.tasks; canManage = t.data.canManage; }
     if (p.ok) daily = p.data.entries;
     if (w.ok) weekly = w.data;
+    if (rw.ok) rewards=rw.data;
     weeklyReport = null;
     if (canManage) { const report = await A.api('GET', `groups/${current}/family/report?start=${start}`); if (report.ok) weeklyReport = report.data; }
     render();
@@ -345,6 +385,15 @@
   setInterval(() => { if (document.visibilityState === 'visible') refreshHomeAlerts(); }, 60_000);
 
   document.addEventListener('submit', async e => {
+    if (e.target.matches('[data-prayer-schedule-form]')) {
+      e.preventDefault(); const form=e.target,err=form.querySelector('[data-prayer-schedule-error]'),week=[];
+      const start=form.elements.start.value;
+      for(let i=0;i<7;i++){const date=new Date(Date.parse(start+'T00:00:00Z')+i*864e5).toISOString().slice(0,10),row={date};for(const p of ['fajr','dhuhr','asr','maghrib','isha'])row[p]={time:form.elements[`${i}_${p}_time`].value,grace:Number(form.elements[`${i}_${p}_grace`].value)};week.push(row)}
+      const offset=-new Date().getTimezoneOffset();const r=await A.api('PUT',`groups/${gid}/family/rewards/prayer-schedule`,{start,timezone_offset:offset,days:week});
+      if(!r.ok){err.textContent=r.data.message||'ما انحفظ جدول الصلاة.';return} await load();return;
+    }
+    if(e.target.matches('[data-add-reward]')){e.preventDefault();const form=e.target,err=form.querySelector('[data-add-reward-error]'),body=Object.fromEntries(new FormData(form));body.stars=Number(body.stars);const r=await A.api('POST',`groups/${gid}/family/rewards/items`,body);if(!r.ok){err.textContent=r.data.message||'ما انضافت المكافأة.';return}form.reset();await load();return}
+    if(e.target.matches('[data-cash-request]')){e.preventDefault();const form=e.target,err=form.querySelector('[data-reward-error]'),body=Object.fromEntries(new FormData(form));body.stars=Number(body.stars);const r=await A.api('POST',`groups/${gid}/family/rewards/requests`,body);if(!r.ok){err.textContent=r.data.message||'ما انبعت الطلب.';return}await load();return}
     if (e.target.matches('[data-task-form]')) {
       e.preventDefault();
       const form = e.target, button = form.querySelector('[type=submit]'), err = form.querySelector('[data-task-error]');
@@ -418,6 +467,11 @@
   });
 
   document.addEventListener('click', async e => {
+    const mode=e.target.closest('[data-family-mode]');if(mode){rewardMode=mode.dataset.familyMode;render();return}
+    const rewardWeek=e.target.closest('[data-reward-week]');if(rewardWeek){const step=Number(rewardWeek.dataset.rewardWeek);rewardWeekOffset=step===0?0:rewardWeekOffset+step;await load();return}
+    const prayer=e.target.closest('[data-prayer-log]');if(prayer){prayer.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/prayers`,{prayer:prayer.dataset.prayerLog});if(!r.ok){alert(r.data.message||'ما تسجلت الصلاة.');prayer.disabled=false;return}await load();return}
+    const reward=e.target.closest('[data-reward-item]');if(reward){reward.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/requests`,{item_id:reward.dataset.rewardItem});if(!r.ok){alert(r.data.message||'ما انبعت الطلب.');reward.disabled=false;return}await load();return}
+    const resolve=e.target.closest('[data-reward-resolve]');if(resolve){resolve.disabled=true;const r=await A.api('PATCH',`groups/${gid}/family/rewards/requests/${resolve.dataset.requestId}`,{status:resolve.dataset.rewardResolve});if(!r.ok){alert(r.data.message||'ما تحدّث الطلب.');resolve.disabled=false;return}await load();return}
     const saveReminder = e.target.closest('[data-reminder-save]');
     if (saveReminder) {
       const form = saveReminder.closest('[data-reminder-form]'), err = form.querySelector('[data-reminder-error]');

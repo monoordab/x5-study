@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-09. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v31.
+Last updated: 2026-12-12. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v32.
 
 ## The owner and how to work with him
 
@@ -216,3 +216,4 @@ Rules that bite:
 - The Figma file "X5 Plan — Colours" in his drafts is empty and can be deleted.
 
 - 2026-12-09 Approved family visual identity implemented: forest green #315f4d, paper #f4f5f2, Tajawal, rounded X5 mark and regenerated PWA icons. Light default, explicit persisted dark toggle. Real family overview, member grid, collapsible sections/forms/reports and calendar days (today expanded); per-space fold state survives navigation and refresh within the session. Sidebar sub-navigation limited to active section. Backend local checks: family 60/60; admin 17/17. Desktop/mobile light/dark inspected. Cache v31.
+- 2026-12-12 Family rewards: individual star ledger (5 earned stars/day cap across study, tasks/routines and on-time prayers), 10 new Syrian pounds per star, manager-configured Friday-to-Thursday prayer times with 30-minute Fajr and 25-minute defaults for other prayers, shop gifts/cash/credit and manager-approved requests, plus a separate family comparison/results screen. Migration `0016`; `src/family.ts`, `public/family.js`; cache v32. Verify new accounts start with their own zero balance and appear on the family comparison board.

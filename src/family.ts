@@ -92,6 +92,89 @@ async function saveProfile(req: Request, env: Env, me: User, gid: string) {
 }
 
 const familyManager = (role: string | null) => role === 'owner' || role === 'admin';
+const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const starId = () => crypto.randomUUID();
+
+async function awardStar(env: Env, gid: string, uid: string, source: string, ref: string, day: string, now = Date.now()) {
+  const result = await env.DB.prepare(`INSERT INTO family_star_ledger (id,group_id,user_id,delta,entry_type,source_type,source_id,study_date,created_at)
+    SELECT ?,?,?,1,'earn',?,?,?,? WHERE
+      (SELECT COALESCE(SUM(delta),0) FROM family_star_ledger WHERE group_id=? AND user_id=? AND study_date=? AND entry_type='earn') < 5
+      AND NOT EXISTS (SELECT 1 FROM family_star_ledger WHERE group_id=? AND user_id=? AND source_type=? AND source_id=?)`)
+    .bind(starId(),gid,uid,source,ref,day,now,gid,uid,day,gid,uid,source,ref).run();
+  return Number(result.meta.changes || 0) > 0;
+}
+
+async function rewardOverview(env: Env, me: User, gid: string, url: URL) {
+  const role=await myRole(env,gid,me.id);if(!role)return HIDDEN();const isManager=familyManager(role);
+  const start=String(url.searchParams.get('start')||new Date().toISOString().slice(0,10));if(!validDay(start))return fail(400,'bad_week','حدد بداية أسبوع صحيحة.');
+  const end=new Date(Date.parse(start+'T00:00:00Z')+6*864e5).toISOString().slice(0,10);
+  const tz=await env.DB.prepare('SELECT timezone_offset FROM family_prayer_schedules WHERE group_id=? ORDER BY study_date DESC LIMIT 1').bind(gid).first<{timezone_offset:number}>();
+  const day=new Date(Date.now()+Number(tz?.timezone_offset??180)*60_000).toISOString().slice(0,10);
+  const [balance,earned,schedule,prayers,items,requests,standings]=await Promise.all([
+   env.DB.prepare('SELECT COALESCE(SUM(delta),0) AS n FROM family_star_ledger WHERE group_id=? AND user_id=?').bind(gid,me.id).first<{n:number}>(),
+   env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS n FROM family_star_ledger WHERE group_id=? AND user_id=? AND study_date=? AND entry_type='earn'").bind(gid,me.id,day).first<{n:number}>(),
+   env.DB.prepare('SELECT study_date,prayer,adhan_time,grace_minutes,timezone_offset FROM family_prayer_schedules WHERE group_id=? AND study_date BETWEEN ? AND ? ORDER BY study_date,prayer').bind(gid,start,end).all(),
+   env.DB.prepare('SELECT prayer,study_date,prayed_at,on_time FROM family_prayer_logs WHERE group_id=? AND user_id=? AND study_date BETWEEN ? AND ?').bind(gid,me.id,start,end).all(),
+   env.DB.prepare('SELECT id,title,reward_type,stars FROM family_reward_items WHERE group_id=? AND active=1 ORDER BY stars,title').bind(gid).all(),
+   env.DB.prepare(`SELECT r.*,u.display_name AS name FROM family_reward_requests r JOIN users u ON u.id=r.user_id WHERE r.group_id=? ${isManager?'':'AND r.user_id=?'} ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END,created_at DESC LIMIT 100`).bind(...(isManager?[gid]:[gid,me.id])).all(),
+   env.DB.prepare(`SELECT u.id,u.display_name AS name,
+      COALESCE((SELECT SUM(delta) FROM family_star_ledger l WHERE l.group_id=m.group_id AND l.user_id=m.user_id),0) AS balance,
+      COALESCE((SELECT SUM(delta) FROM family_star_ledger l WHERE l.group_id=m.group_id AND l.user_id=m.user_id AND l.entry_type='earn' AND l.study_date BETWEEN ? AND ?),0) AS earned_week,
+      COALESCE((SELECT COUNT(*) FROM family_prayer_logs p WHERE p.group_id=m.group_id AND p.user_id=m.user_id AND p.study_date BETWEEN ? AND ?),0) AS prayers,
+      COALESCE((SELECT SUM(on_time) FROM family_prayer_logs p WHERE p.group_id=m.group_id AND p.user_id=m.user_id AND p.study_date BETWEEN ? AND ?),0) AS prayers_on_time
+      FROM group_members m JOIN users u ON u.id=m.user_id WHERE m.group_id=? AND u.approved=1 AND u.disabled=0 ORDER BY earned_week DESC,prayers_on_time DESC,u.display_name`).bind(start,end,start,end,start,end,gid).all(),
+  ]);
+  return json({balance:Number(balance?.n||0),earnedToday:Number(earned?.n||0),dailyCap:5,starValueSyp:10,weekStart:start,weekEnd:end,schedule:schedule.results,prayers:prayers.results,items:items.results,requests:requests.results,standings:standings.results,canManage:isManager});
+}
+
+async function savePrayerSchedule(req: Request,env: Env,me: User,gid: string) {
+  const role=await myRole(env,gid,me.id);if(!role)return HIDDEN();if(!familyManager(role))return fail(403,'forbidden','المشرف بس بيحدد أوقات الصلاة للعيلة.');
+  const b=await readJson<{start?:unknown;timezone_offset?:unknown;days?:unknown}>(req,16*1024),start=String(b?.start||''),offset=Number(b?.timezone_offset),days=b?.days;
+  if(!validDay(start)||new Date(start+'T12:00:00Z').getUTCDay()!==5||!Number.isInteger(offset)||offset < -720||offset>840||!Array.isArray(days)||days.length!==7)return fail(400,'bad_prayer_schedule','حدد يوم جمعة صحيح وأوقات الصلوات للأيام السبعة.');
+  const rows:{day:string;prayer:string;time:string;grace:number}[]=[];
+  for(let i=0;i<7;i++){const day=new Date(Date.parse(start+'T00:00:00Z')+i*864e5).toISOString().slice(0,10),entry=days[i] as Record<string,unknown>;if(!entry||entry.date!==day)return fail(400,'bad_prayer_schedule','أيام الجدول مو مرتبة صح.');
+   for(const prayer of PRAYERS){const row=entry[prayer] as Record<string,unknown>|undefined,time=String(row?.time||''),grace=Number(row?.grace);if(!TIME_RE.test(time)||!Number.isInteger(grace)||grace<0||grace>60)return fail(400,'bad_prayer_schedule','راجع وقت الصلاة ومهلة الحضور.');rows.push({day,prayer,time,grace})}}
+  const now=Date.now(),stmts=[env.DB.prepare('DELETE FROM family_prayer_schedules WHERE group_id=? AND study_date BETWEEN ? AND ?').bind(gid,start,new Date(Date.parse(start+'T00:00:00Z')+6*864e5).toISOString().slice(0,10)),...rows.map(x=>env.DB.prepare('INSERT INTO family_prayer_schedules(group_id,study_date,prayer,adhan_time,grace_minutes,timezone_offset,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(gid,x.day,x.prayer,x.time,x.grace,offset,me.id,now))];await env.DB.batch(stmts);await log(env,me.id,gid,'family_prayer_schedule',me.id,start);return json({ok:true,start,days:7});
+}
+
+async function logPrayer(req: Request,env: Env,me: User,gid: string) {
+  if(!(await myRole(env,gid,me.id)))return HIDDEN();const b=await readJson<{prayer?:unknown}>(req,2048),prayer=String(b?.prayer||'');if(!PRAYERS.includes(prayer as typeof PRAYERS[number]))return fail(400,'bad_prayer','اختار صلاة صحيحة.');
+  const now=Date.now(),base=await env.DB.prepare('SELECT timezone_offset FROM family_prayer_schedules WHERE group_id=? ORDER BY study_date DESC LIMIT 1').bind(gid).first<{timezone_offset:number}>(),offset=Number(base?.timezone_offset??180),local=new Date(now+offset*60_000),day=local.toISOString().slice(0,10);
+  const schedule=await env.DB.prepare('SELECT adhan_time,grace_minutes FROM family_prayer_schedules WHERE group_id=? AND study_date=? AND prayer=?').bind(gid,day,prayer).first<{adhan_time:string;grace_minutes:number}>();if(!schedule)return fail(409,'prayer_schedule_missing','المشرف ما أضاف وقت هالصلاة لهاليوم بعد.');
+  const minute=local.getUTCHours()*60+local.getUTCMinutes(),[h,m]=schedule.adhan_time.split(':').map(Number),onTime=minute>=h*60+m&&minute<=h*60+m+schedule.grace_minutes;
+  const ins=await env.DB.prepare('INSERT OR IGNORE INTO family_prayer_logs(group_id,user_id,prayer,study_date,prayed_at,on_time) VALUES(?,?,?,?,?,?)').bind(gid,me.id,prayer,day,now,onTime?1:0).run();if(!ins.meta.changes)return fail(409,'prayer_already_logged','مسجّل هالصلاة لليوم.');
+  const earned=onTime?await awardStar(env,gid,me.id,'prayer',`${prayer}:${day}`,day,now):false;await log(env,me.id,gid,'family_prayer_log',me.id,`${prayer}:${onTime?'حاضر':'مسجّل'}`);return json({ok:true,onTime,earned});
+}
+
+async function createRewardItem(req:Request,env:Env,me:User,gid:string){
+ const role=await myRole(env,gid,me.id);if(!role)return HIDDEN();if(!familyManager(role))return fail(403,'forbidden','المشرف بس بيضيف مكافآت للمتجر.');
+ const b=await readJson<{title?:unknown;reward_type?:unknown;stars?:unknown}>(req,4096),title=cleanField(b?.title,80),type=String(b?.reward_type||''),stars=Number(b?.stars);
+ if(!title||!['cash','credit','gift'].includes(type)||!Number.isInteger(stars)||stars<1||stars>100)return fail(400,'bad_reward','اكتب اسم المكافأة وحدد نوعها وكلفتها بين نجمة و100.');
+ const id=starId(),now=Date.now();await env.DB.prepare('INSERT INTO family_reward_items(id,group_id,title,reward_type,stars,created_by,created_at) VALUES(?,?,?,?,?,?,?)').bind(id,gid,title,type,stars,me.id,now).run();return json({id,title,reward_type:type,stars},201);
+}
+
+async function requestReward(req:Request,env:Env,me:User,gid:string){
+ if(!(await myRole(env,gid,me.id)))return HIDDEN();const b=await readJson<{item_id?:unknown;stars?:unknown;reward_type?:unknown;title?:unknown}>(req,4096);let itemId=String(b?.item_id||''),title='',type='',stars=0;
+ if(itemId){const item=await env.DB.prepare('SELECT title,reward_type,stars FROM family_reward_items WHERE id=? AND group_id=? AND active=1').bind(itemId,gid).first<{title:string;reward_type:string;stars:number}>();if(!item)return HIDDEN();({title,reward_type:type,stars}=item)}
+ else {type=String(b?.reward_type||'');stars=Number(b?.stars);title=cleanField(b?.title,80)|| (type==='cash'?'كاش':type==='credit'?'رصيد':'');if(!['cash','credit'].includes(type)||!Number.isInteger(stars)||stars<1||stars>100)return fail(400,'bad_reward_request','حدد كاش أو رصيد وعدد النجوم من 1 إلى 100.');}
+ const id=starId(),now=Date.now(),day=new Date().toISOString().slice(0,10),amount=type==='gift'?0:stars*10;
+ await env.DB.prepare(`INSERT INTO family_star_ledger(id,group_id,user_id,delta,entry_type,source_type,source_id,study_date,created_at)
+  SELECT ?,?,?,?,'spend','request',?,?,? WHERE (SELECT COALESCE(SUM(delta),0) FROM family_star_ledger WHERE group_id=? AND user_id=?)>=?`).bind(starId(),gid,me.id,-stars,id,day,now,gid,me.id,stars).run();
+ const debit=await env.DB.prepare('SELECT delta FROM family_star_ledger WHERE group_id=? AND user_id=? AND source_type=\'request\' AND source_id=?').bind(gid,me.id,id).first();if(!debit)return fail(409,'not_enough_stars','رصيدك من النجوم ما بكفي لهالطلب.');
+ await env.DB.prepare('INSERT INTO family_reward_requests(id,group_id,user_id,item_id,reward_type,title,stars,amount_syp,created_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,gid,me.id,itemId||null,type,title,stars,amount,now).run();
+ await log(env,me.id,gid,'family_reward_request',me.id,title);return json({id,status:'pending',stars,amount_syp:amount},201);
+}
+
+async function resolveReward(req:Request,env:Env,me:User,gid:string,rid:string){
+ const role=await myRole(env,gid,me.id);if(!role)return HIDDEN();if(!familyManager(role))return fail(403,'forbidden','المشرف بس بيوافق على طلبات المكافآت.');
+ const status=(await readJson<{status?:string}>(req,2048))?.status;if(status!=='approved'&&status!=='denied')return fail(400,'bad_status','اختار موافقة أو رفض.');
+ const r=await env.DB.prepare('SELECT user_id,stars,status FROM family_reward_requests WHERE id=? AND group_id=?').bind(rid,gid).first<{user_id:string;stars:number;status:string}>();if(!r)return HIDDEN();if(r.status!=='pending')return fail(409,'already_resolved','انحسم هالطلب من قبل.');
+ const now=Date.now();const changed=await env.DB.prepare('UPDATE family_reward_requests SET status=?,resolved_at=?,resolved_by=? WHERE id=? AND status=\'pending\'').bind(status,now,me.id,rid).run();
+ if(!changed.meta.changes)return fail(409,'already_resolved','انحسم هالطلب من قبل.');
+ if(status==='denied')await env.DB.prepare(`INSERT OR IGNORE INTO family_star_ledger(id,group_id,user_id,delta,entry_type,source_type,source_id,study_date,created_at) VALUES(?,?,?,?,'refund','refund',?,?,?)`).bind(starId(),gid,r.user_id,r.stars,rid,new Date(now+180*60_000).toISOString().slice(0,10),now).run();
+ await log(env,me.id,gid,'family_reward_resolve',r.user_id,status);return json({ok:true,status});
+}
 
 async function dailyList(env: Env, me: User, gid: string) {
   const role = await myRole(env, gid, me.id);
@@ -123,6 +206,7 @@ async function addDailyEntry(req: Request, env: Env, me: User, gid: string, url:
     `INSERT INTO family_daily_entries (id, group_id, user_id, study_date, subject, activity, minutes, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(id, gid, me.id, studyDate, subject, activity, minutes, now).run();
+  if (studyDate === today) await awardStar(env,gid,me.id,'study',studyDate,studyDate,now);
   await log(env, me.id, gid, 'family_daily_add', me.id, 'تسجيل تقدّم يومي');
   return json({ id, user_id: me.id, name: me.name, study_date: studyDate, subject, activity, minutes, created_at: now }, 201);
 }
@@ -410,8 +494,8 @@ async function setTaskStatus(req: Request, env: Env, me: User, gid: string, tid:
     await env.DB.prepare('UPDATE family_tasks SET status = ?, progress_status = ?, updated_at = ?, completed_at = ? WHERE id = ?')
       .bind(status === 'done' ? 'done' : 'open', status, now, status === 'done' ? now : null, tid).run();
     if (status === 'done') {
-      await env.DB.prepare('INSERT OR IGNORE INTO family_star_awards (task_id, group_id, user_id, created_at) VALUES (?, ?, ?, ?)')
-        .bind(tid, gid, task.assigned_to, now).run();
+      const earned = await awardStar(env,gid,task.assigned_to,'task',tid,todayFrom(url),now);
+      if (earned) await env.DB.prepare('INSERT OR IGNORE INTO family_star_awards (task_id, group_id, user_id, created_at) VALUES (?, ?, ?, ?)').bind(tid,gid,task.assigned_to,now).run();
     }
   } else {
     const day = todayFrom(url), weekday = new Date(day + 'T12:00:00').getDay();
@@ -421,10 +505,10 @@ async function setTaskStatus(req: Request, env: Env, me: User, gid: string, tid:
       await env.DB.batch([
         env.DB.prepare('INSERT OR IGNORE INTO family_task_checkins (task_id, group_id, user_id, study_date, completed_at) VALUES (?, ?, ?, ?, ?)')
           .bind(tid, gid, task.assigned_to, day, now),
-        env.DB.prepare('INSERT OR IGNORE INTO family_routine_star_awards (task_id, group_id, user_id, study_date, created_at) VALUES (?, ?, ?, ?, ?)')
-          .bind(tid, gid, task.assigned_to, day, now),
         env.DB.prepare('UPDATE family_tasks SET updated_at = ? WHERE id = ?').bind(now, tid),
       ]);
+      const checkin = await env.DB.prepare('SELECT 1 FROM family_task_checkins WHERE task_id=? AND user_id=? AND study_date=?').bind(tid,task.assigned_to,day).first();
+      if (checkin && await awardStar(env,gid,task.assigned_to,'routine',`${tid}:${day}`,day,now)) await env.DB.prepare('INSERT OR IGNORE INTO family_routine_star_awards (task_id, group_id, user_id, study_date, created_at) VALUES (?, ?, ?, ?, ?)').bind(tid,gid,task.assigned_to,day,now).run();
     } else {
       await env.DB.batch([
         env.DB.prepare('DELETE FROM family_task_checkins WHERE task_id = ? AND user_id = ? AND study_date = ?').bind(tid, task.assigned_to, day),
@@ -464,6 +548,11 @@ async function deleteTask(env: Env, me: User, gid: string, tid: string) {
 
 type Handler = (r: Request, e: Env, u: User, m: RegExpMatchArray, url: URL) => Promise<Response>;
 const ROUTES: [string, RegExp, Handler][] = [
+  ['GET', new RegExp(`^/api/groups/${ID}/family/rewards$`), (_r,e,u,m,url)=>rewardOverview(e,u,m[1],url)],
+  ['PUT', new RegExp(`^/api/groups/${ID}/family/rewards/prayer-schedule$`), (r,e,u,m)=>savePrayerSchedule(r,e,u,m[1])],
+  ['POST', new RegExp(`^/api/groups/${ID}/family/rewards/prayers$`), (r,e,u,m)=>logPrayer(r,e,u,m[1])],
+  ['POST', new RegExp(`^/api/groups/${ID}/family/rewards/items$`), (r,e,u,m)=>createRewardItem(r,e,u,m[1])],
+  ['POST', new RegExp(`^/api/groups/${ID}/family/rewards/requests$`), (r,e,u,m)=>requestReward(r,e,u,m[1])],
   ['GET', new RegExp(`^/api/groups/${ID}/family$`), (r: Request, e: Env, u: User, m: RegExpMatchArray, url: URL) => family(r, e, u, m[1], url)],
   ['PUT', new RegExp(`^/api/groups/${ID}/family$`), (r: Request, e: Env, u: User, m: RegExpMatchArray) => saveProfile(r, e, u, m[1])],
   ['GET', new RegExp(`^/api/groups/${ID}/family/daily$`), (r: Request, e: Env, u: User, m: RegExpMatchArray) => dailyList(e, u, m[1])],
@@ -484,6 +573,8 @@ const ROUTES: [string, RegExp, Handler][] = [
 ];
 
 export async function familyRoute(req: Request, env: Env, me: User, url: URL): Promise<Response | null> {
+  const resolved=url.pathname.match(new RegExp(`^/api/groups/${ID}/family/rewards/requests/${ITEM_ID}$`));
+  if(resolved&&req.method==='PATCH')return resolveReward(req,env,me,resolved[1],resolved[2]);
   for (const [method, re, fn] of ROUTES) {
     if (req.method !== method) continue;
     const m = url.pathname.match(re);

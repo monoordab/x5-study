@@ -136,6 +136,40 @@ expect('routine cannot be checked on an unscheduled day', (await student.call('P
 expect('routine can be checked on its scheduled day', (await student.call('PUT', `groups/${gid}/family/tasks/${weekly.data.id}/status?today=${nextDay}`, { status: 'done' })).status, 200);
 
 r = await outsider.call('GET', `groups/${gid}/family`);
+const localNow = new Date(Date.now() + 180 * 60000), localDay = localNow.toISOString().slice(0, 10);
+const friday = new Date(localNow); friday.setUTCHours(12, 0, 0, 0); friday.setUTCDate(friday.getUTCDate() - ((friday.getUTCDay() + 2) % 7));
+const rewardWeek = friday.toISOString().slice(0, 10), prayerDays = Array.from({ length: 7 }, (_, i) => {
+  const d = new Date(Date.parse(rewardWeek + 'T00:00:00Z') + i * 864e5), date = d.toISOString().slice(0, 10);
+  const time = i === Math.floor((Date.parse(localDay + 'T00:00:00Z') - Date.parse(rewardWeek + 'T00:00:00Z')) / 864e5)
+    ? `${String(localNow.getUTCHours()).padStart(2, '0')}:${String(localNow.getUTCMinutes()).padStart(2, '0')}` : '05:00';
+  return { date, fajr: { time, grace: 30 }, dhuhr: { time: '12:00', grace: 25 }, asr: { time: '15:15', grace: 25 }, maghrib: { time: '18:00', grace: 25 }, isha: { time: '19:30', grace: 25 } };
+});
+expect('student cannot change family prayer schedule', (await student.call('PUT', `groups/${gid}/family/rewards/prayer-schedule`, { start: rewardWeek, timezone_offset: 180, days: prayerDays })).status, 403);
+expect('manager saves seven-day prayer schedule', (await owner.call('PUT', `groups/${gid}/family/rewards/prayer-schedule`, { start: rewardWeek, timezone_offset: 180, days: prayerDays })).status, 200);
+let wallet = await student.call('GET', `groups/${gid}/family/rewards?start=${rewardWeek}`);
+expect('student has an individual balance including completed routines', wallet.data.balance, 4);
+expect('daily earning cap is five stars', wallet.data.dailyCap, 5);
+expect('comparison board includes every active family account', wallet.data.standings.length, 3);
+expect('comparison board identifies each account separately', wallet.data.standings.some(m => m.id === sibling.id), true);
+expect('fajr grace period is configurable at 30 minutes', wallet.data.schedule.find(x => x.prayer === 'fajr').grace_minutes, 30);
+expect('other prayer grace period defaults to 25 minutes', wallet.data.schedule.find(x => x.prayer === 'asr').grace_minutes, 25);
+expect('student logs an on-time fajr and earns a star', (await student.call('POST', `groups/${gid}/family/rewards/prayers`, { prayer: 'fajr' })).data.earned, true);
+expect('prayer cannot be logged twice for the same day', (await student.call('POST', `groups/${gid}/family/rewards/prayers`, { prayer: 'fajr' })).status, 409);
+for (const title of ['Cap check 1', 'Cap check 2']) {
+  const task = await owner.call('POST', `groups/${gid}/family/tasks`, { assigned_to: student.id, title, due_date: localDay });
+  await student.call('PUT', `groups/${gid}/family/tasks/${task.data.id}/status?today=${localDay}`, { status: 'done' });
+}
+wallet = await student.call('GET', `groups/${gid}/family/rewards?start=${rewardWeek}`);
+expect('five-star daily cap applies across prayers, study, and tasks', wallet.data.earnedToday, 5);
+expect('another new member starts with their own zero wallet', (await sibling.call('GET', `groups/${gid}/family/rewards?start=${rewardWeek}`)).data.balance, 0);
+const rewardItem = await owner.call('POST', `groups/${gid}/family/rewards/items`, { title: 'هدية عشوائية', reward_type: 'gift', stars: 2 });
+expect('manager adds a gift to the star shop', rewardItem.status, 201);
+expect('student requests a shop gift', (await student.call('POST', `groups/${gid}/family/rewards/requests`, { item_id: rewardItem.data.id })).status, 201);
+expect('shop request reserves its star cost', (await student.call('GET', `groups/${gid}/family/rewards?start=${rewardWeek}`)).data.balance, 4);
+const pendingRequest = (await owner.call('GET', `groups/${gid}/family/rewards?start=${rewardWeek}`)).data.requests[0];
+expect('manager sees each family member reward request', pendingRequest.user_id, student.id);
+expect('manager denial refunds reserved stars', (await owner.call('PATCH', `groups/${gid}/family/rewards/requests/${pendingRequest.id}`, { status: 'denied' })).status, 200);
+expect('denied reward restores the star balance', (await student.call('GET', `groups/${gid}/family/rewards?start=${rewardWeek}`)).data.balance, 6);
 expect('non-member cannot read family', r.status, 404);
 expect('non-member cannot list study materials', (await outsider.call('GET', `groups/${gid}/family/materials`)).status, 404);
 r = await student.call('POST', `groups/${gid}/family/materials`, { title: 'Practice worksheet', subject: 'Math' });
