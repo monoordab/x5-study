@@ -12,7 +12,7 @@
   const dayLabel = value => new Date(value + 'T12:00:00').toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'short' });
   const size = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} ك.ب` : `${(n / 1024 / 1024).toFixed(1)} م.ب`;
   const weekdays = [['0', 'أحد'], ['1', 'إثنين'], ['2', 'ثلاثاء'], ['3', 'أربعاء'], ['4', 'خميس'], ['5', 'جمعة'], ['6', 'سبت']];
-  let gid = '', data = null, materials = [], tasks = [], daily = [], weekly = null, weeklyReport = null, rewards = null, rewardMode = 'overview', canManage = false, busy = false, editingTask = null, alertsAt = 0, alertsBusy = false, weekOffset = 0, rewardWeekOffset = 0, weekMember = '', weekSubject = '', reminder = { enabled: true, time: '18:00' }, reminderBusy = false;
+  let gid = '', data = null, materials = [], tasks = [], daily = [], weekly = null, weeklyReport = null, rewards = null, coursesData = null, rewardMode = 'overview', resultsMetric = 'stars', selectedResult = '', canManage = false, busy = false, editingTask = null, alertsAt = 0, alertsBusy = false, weekOffset = 0, rewardWeekOffset = 0, weekMember = '', weekSubject = '', reminder = { enabled: true, time: '18:00' }, reminderBusy = false;
 
   const style = document.createElement('style');
   const foldState = new Map();
@@ -64,6 +64,15 @@
     .fam-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .fam-members{display:grid;gap:8px}
     .fam-wallet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .fam-result-toggle{display:flex;gap:8px;flex-wrap:wrap}.fam-result-toggle button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+    .fam-result-list{display:grid;gap:10px}.fam-result-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(100px,3fr) auto;gap:12px;align-items:center;width:100%;text-align:start;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:inherit;padding:12px;cursor:pointer}
+    .fam-result-row[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}.fam-result-row:hover{border-color:var(--accent)}
+    .fam-result-bar{height:13px;border-radius:999px;background:var(--raised);overflow:hidden}.fam-result-bar i{display:block;height:100%;border-radius:inherit;background:var(--accent);transition:width .25s ease}
+    .fam-result-ring{width:54px;height:54px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--pct)*1%),var(--raised) 0);position:relative;font-size:.75rem;font-weight:800}.fam-result-ring:before{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--surface)}.fam-result-ring b{position:relative}
+    .fam-course-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}.fam-course-card{min-width:0}.fam-course-lesson{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}.fam-course-lesson form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+    .fam-chip{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:var(--soft);color:var(--accent-ink);font-size:.77rem;white-space:nowrap}
+    .fam-course-notice{display:block;width:100%;text-align:start;border:1px solid var(--accent);border-radius:14px;padding:12px 15px;background:var(--soft);color:var(--accent-ink);font-weight:700;cursor:pointer}
+    @media(max-width:600px){.fam-result-row{grid-template-columns:minmax(72px,1fr) minmax(70px,2fr) auto;gap:7px;padding:9px}.fam-result-ring{width:46px;height:46px}.fam-course-lesson form{grid-template-columns:1fr}}
     .fam-rank{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:50%;background:var(--soft);color:var(--accent-ink)}
     .fam-wallet>div{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
     .fam-wallet small{display:block;color:var(--muted)}.fam-wallet b{font-size:1.55rem;font-variant-numeric:tabular-nums}
@@ -212,8 +221,19 @@
 
   function renderResultsPanel() {
     if(!rewards)return '<p class="fam-empty">عم يحمّل نتائج الأسبوع…</p>';
-    const rows=(rewards.standings||[]).map((m,i)=>`<article class="card fam-person"><div class="fam-person-head"><b class="fam-rank">${i+1}</b><div class="fam-person-title"><b>${esc(m.name)}${m.id===data?.me?' · إنت':''}</b><small>${nfmt(m.earned_week)} نجمة هالأسبوع · ${nfmt(m.balance)} بالرصيد</small></div><span class="fam-stars">${nfmt(m.prayers_on_time)} / ${nfmt(m.prayers)} صلاة بوقتها</span></div></article>`).join('')||'<p class="fam-empty">ما في نتائج لسا.</p>';
-    return `<section class="fam-section"><div class="fam-head"><h3>مقارنة ونتائج العيلة</h3><span class="note">${dayLabel(rewards.weekStart)} – ${dayLabel(rewards.weekEnd)}</span></div><p class="fam-note">إنجازات الأسبوع لكل أفراد العيلة. الترتيب حسب النجوم المكتسبة، وبعدها الصلوات المسجّلة بوقتها.</p><div class="fam-members">${rows}</div><details class="fam-compose"><summary>كيف بتنحسب النتائج؟</summary><p class="fam-note">النجوم من المهام والعادات وتسجيل الدراسة والصلاة ضمن حد أقصى 5 نجوم باليوم. الصلاة بوقتها تُحسب حسب جدول الأسبوع اللي حطه المشرف. الرصيد يشمل النجوم المكتسبة والمصروفة.</p></details></section>`;
+    const list=[...(rewards.standings||[])],key=resultsMetric==='stars'?'earned_week':'prayers_on_time';list.sort((a,b)=>Number(b[key])-Number(a[key]));const max=Math.max(1,...list.map(m=>Number(m[key])));
+    const rows=list.map((m,i)=>{const total=Number(m.prayers)||0,onTime=Number(m.prayers_on_time)||0,pct=total?Math.round(onTime*100/total):0,selected=selectedResult===m.id;return `<button class="fam-result-row" type="button" data-result-member="${m.id}" aria-pressed="${selected}"><span><b>${i+1}. ${esc(m.name)}${m.id===data?.me?' · إنت':''}</b><small class="fam-note">${resultsMetric==='stars'?`${nfmt(m.earned_week)} نجمة هالأسبوع`:`${nfmt(onTime)} صلاة بوقتها`}</small></span><span class="fam-result-bar" role="img" aria-label="${nfmt(m[key])}"><i style="width:${Math.round(Number(m[key])*100/max)}%"></i></span><span class="fam-result-ring" style="--pct:${pct}" aria-label="${pct}% من الصلوات بوقتها"><b>${total?pct+'%':'—'}</b></span>${selected?`<span class="fam-note">رصيد ${nfmt(m.balance)} ⭐ · صلوات بوقتها ${nfmt(onTime)} من ${nfmt(total)}</span>`:''}</button>`}).join('')||'<p class="fam-empty">ما في نتائج لسا.</p>';
+    return `<section class="fam-section"><div class="fam-head"><h3>مقارنة ونتائج العيلة</h3><span class="note">${dayLabel(rewards.weekStart)} – ${dayLabel(rewards.weekEnd)}</span></div><p class="fam-note">بدّل بين النجوم والصلاة، واضغط على اسم لعرض تفاصيله.</p><div class="fam-result-toggle"><button class="mini" type="button" data-result-metric="stars" aria-pressed="${resultsMetric==='stars'}">النجوم المكتسبة</button><button class="mini" type="button" data-result-metric="prayers" aria-pressed="${resultsMetric==='prayers'}">الصلاة بوقتها</button></div><div class="fam-result-list">${rows}</div><details class="fam-compose"><summary>كيف بتنحسب النتائج؟</summary><p class="fam-note">النجوم من المهام والعادات وتسجيل الدراسة والصلاة ضمن حد أقصى 5 نجوم باليوم. الدائرة تبيّن نسبة الصلوات المسجلة بوقتها. الرصيد يشمل النجوم المكتسبة والمصروفة.</p></details></section>`;
+  }
+
+  function renderCoursesPanel(){
+    if(!coursesData)return '<p class="fam-empty">عم نحمّل الكورسات…</p>';
+    const statusName={pending:'طلبك عند المشرف',approved:'مقبول',denied:'الطلب السابق مرفوض، فيك تطلبه من جديد'};
+    const cards=(coursesData.courses||[]).map(c=>{const state=c.enrolled?'<span class="fam-chip">مسجل بالكورس</span>':c.request?.status==='pending'?'<span class="fam-chip">بانتظار الموافقة</span>':`<button class="mini" type="button" data-course-request="${c.id}">اطلب الانضمام</button>`;
+      const lessons=c.canViewLessons?`<details class="fam-compose"><summary>برنامج الكورس · ${c.lessons.length} دروس</summary>${c.lessons.map(l=>`<div class="fam-course-lesson"><b>${nfmt(l.position)}. ${esc(l.title)}</b>${l.description?`<small class="fam-note">${esc(l.description)}</small>`:''}${l.video_url?`<a href="${esc(l.video_url)}" target="_blank" rel="noopener noreferrer">افتح الفيديو</a>`:''}${coursesData.canManage?`<form data-course-lesson-save data-course-id="${c.id}" data-lesson-id="${l.id}"><input class="field" name="title" value="${esc(l.title)}" maxlength="120" required aria-label="عنوان الدرس"><input class="field" name="video_url" value="${esc(l.video_url)}" maxlength="500" type="url" placeholder="رابط الفيديو HTTPS" aria-label="رابط فيديو الدرس"><button class="mini" type="submit">احفظ</button></form>`:''}</div>`).join('')}${coursesData.canManage?`<form class="fam-course-lesson" data-course-lesson-add data-course-id="${c.id}"><label>أضف درس<input class="field" name="title" maxlength="120" placeholder="عنوان الدرس" required></label><label>رابط الفيديو (اختياري)<input class="field" name="video_url" maxlength="500" type="url" placeholder="https://…"></label><button class="mini" type="submit">أضف الدرس</button></form>`:''}</details>`:'';
+      return `<article class="card fam-course-card"><div class="fam-head"><h3>${esc(c.title)}</h3>${state}</div><p class="fam-note">${esc(c.description)}</p>${c.request?`<small class="fam-note">${statusName[c.request.status]||''}</small>`:''}${lessons}</article>`;}).join('')||'<p class="fam-empty">ما في كورسات متاحة هلأ.</p>';
+    const queue=(coursesData.requests||[]).map(r=>`<article class="fam-reward-row"><span><b>${esc(r.name)}</b><small class="fam-note">طلب ${esc(r.course_title)}</small></span><span class="fam-actions"><button class="mini" type="button" data-course-resolve="approved" data-course-request-id="${r.id}">اقبل</button><button class="mini weak" type="button" data-course-resolve="denied" data-course-request-id="${r.id}">ارفض</button></span></article>`).join('');
+    return `<section class="fam-section"><div class="fam-head"><h3>كورسات متاحة ومقترحة</h3><span class="note">${coursesData.canManage&&coursesData.pendingCount?`${nfmt(coursesData.pendingCount)} طلب جديد`:''}</span></div><p class="fam-note">اختار كورس واطلبه. بعد موافقتي بينضاف برنامج الدروس لحسابك، والفيديوهات بضيفها أنا لكل درس.</p>${coursesData.canManage&&queue?`<details class="fam-compose" open><summary>طلبات الانضمام الجديدة · ${nfmt(coursesData.pendingCount)}</summary><div>${queue}</div></details>`:''}<div class="fam-course-grid">${cards}</div>${coursesData.canManage?`<details class="fam-compose"><summary>أضف كورس للعيلة</summary><form data-course-create class="fam-form"><label>اسم الكورس<input class="field" name="title" maxlength="100" required></label><label>وصف مختصر<input class="field" name="description" maxlength="400"></label><button class="btn" type="submit">أضف الكورس</button><span class="fam-err" data-course-error role="status"></span></form></details>`:''}</section>`;
   }
 
   function render() {
@@ -230,14 +250,15 @@
     const profileForm = mine ? `
       <details class="fam-profile" data-family-fold="profile" ${isManager ? '' : 'open'}>
         <summary>${isManager ? 'ملفي الدراسي · اختياري للمشرف' : 'ملفي الدراسي'}${isManager && hasProfile ? '<span class="note">معبّى</span>' : ''}</summary>
-        <div class="fam-profile-body"><p class="fam-note">${isManager ? 'ما بتحتاج تعبيه لإدارة العيلة. إذا عبّيته، بتضل المشاركة بإيدك.' : 'عبّي مرحلتك وموادك. ما بتظهر للعيلة إلا إذا فعّلت مشاركة الملخص.'}</p>
+        <div class="fam-profile-body"><p class="fam-note">${isManager ? 'ما بتحتاج تعبيه لإدارة العيلة. إذا عبّيته، بتضل المشاركة بإيدك.' : 'ملخص التقدم بيظهر لأفراد العيلة تلقائياً، أما تفاصيل الملف الدراسي وسجل الدراسة فإلها إعدادات مشاركة مستقلة.'}</p>
         <form class="fam-form" data-family-form>
           <label>المرحلة<select class="field" name="level">${level.map(k => `<option value="${k}" ${profile.level === k ? 'selected' : ''}>${levelName[k]}</option>`).join('')}</select></label>
           <label>الصف أو السنة<input class="field" name="year" maxlength="30" value="${esc(profile.year)}" placeholder="مثلاً: بكالوريا أو سنة ثانية"></label>
           <label>المدرسة أو الجامعة<input class="field" name="institution" maxlength="100" value="${esc(profile.institution)}" placeholder="اسم المؤسسة"></label>
           <label>الاختصاص<input class="field" name="program" maxlength="100" value="${esc(profile.program)}" placeholder="مثلاً: هندسة معلوماتية"></label>
           <label class="wide">المواد<input class="field" name="subjects" maxlength="300" value="${esc(profile.subjects)}" placeholder="رياضيات، فيزياء، قواعد بيانات"></label>
-          <label class="fam-share wide"><input type="checkbox" name="share_study" ${mine.shared ? 'checked' : ''}><span><b>شارك ملخص تقدّمي مع العيلة</b><br><span class="fam-note">بيظهر عدد المواد والمهام المتأخرة والامتحانات القريبة وملخص الأسبوع، بدون عناوين مهامي أو ملاحظاتي. فيك توقف المشاركة بأي وقت.</span></span></label>
+          <label class="fam-share wide"><input type="checkbox" name="share_study" ${mine.shared ? 'checked' : ''} ${isManager ? '' : 'disabled'}><span><b>${isManager ? 'شارك ملخص تقدّمي مع العيلة' : 'ملخص تقدّمي ظاهر للعيلة'}</b><br><span class="fam-note">${isManager ? 'بيظهر عدد المواد والمهام المتأخرة والامتحانات القريبة وملخص الأسبوع. مشاركة المشرف اختيارية.' : 'مشاركة الملخص إلزامية لأفراد العيلة، وبتشمل أرقام الإنجاز والمهام والامتحانات بدون عناوين المهام أو الملاحظات.'}</span></span></label>
+          <label class="fam-share wide"><input type="checkbox" name="share_profile" ${mine.profileShared ? 'checked' : ''}><span><b>شارك ملفي الدراسي</b><br><span class="fam-note">المرحلة والجامعة/المدرسة والاختصاص والمواد؛ مشاركة اختيارية ومستقلة عن ملخص التقدم.</span></span></label>
           <label class="fam-share wide"><input type="checkbox" name="share_daily" ${mine.shareDaily ? 'checked' : ''}><span><b>شارك سجل دراستي اليومي مع المشرفين</b><br><span class="fam-note">بيقدر مشرف العيلة يشوف المادة وشو درست والمدة. مشاركة منفصلة عن ملخص التقدّم، وبتقدر توقفها بأي وقت.</span></span></label>
           <fieldset class="fam-reminder-form wide" data-reminder-form><legend class="fam-note">تذكير مهامي داخل الموقع</legend><label><input type="checkbox" name="reminder_enabled" ${reminder.enabled ? 'checked' : ''}>ذكّرني بالمهام والواجبات القريبة</label><label>وقت التذكير<input class="field" type="time" name="reminder_time" value="${esc(reminder.time)}"></label><button class="mini" type="button" data-reminder-save ${reminderBusy ? 'disabled' : ''}>احفظ التذكير</button><span class="fam-err" data-reminder-error role="status"></span></fieldset>
           <div class="fam-actions wide"><button class="btn" type="submit" ${busy ? 'disabled' : ''}>احفظ ملفي</button><span class="fam-err" data-family-error role="status"></span></div>
@@ -320,15 +341,17 @@
     const main=document.createElement('div');main.dataset.rewardPanel='overview';while(root.firstChild)main.append(root.firstChild);
     const rewardsScreen=document.createElement('div');rewardsScreen.dataset.rewardPanel='rewards';rewardsScreen.hidden=rewardMode!=='rewards';rewardsScreen.innerHTML=renderRewardsPanel();
     const resultsScreen=document.createElement('div');resultsScreen.dataset.rewardPanel='results';resultsScreen.hidden=rewardMode!=='results';resultsScreen.innerHTML=renderResultsPanel();
-    main.hidden=rewardMode!=='overview';const tabs=document.createElement('nav');tabs.className='fam-jumps';tabs.setAttribute('aria-label','واجهة العيلة');tabs.innerHTML=`<button type="button" data-family-mode="overview" aria-pressed="${rewardMode==='overview'}">برنامج العيلة</button><button type="button" data-family-mode="rewards" aria-pressed="${rewardMode==='rewards'}">النجوم والمتجر</button><button type="button" data-family-mode="results" aria-pressed="${rewardMode==='results'}">المقارنة والنتائج</button>`;
-    root.append(main,rewardsScreen,resultsScreen);root.prepend(tabs);
+    const coursesScreen=document.createElement('div');coursesScreen.dataset.rewardPanel='courses';coursesScreen.hidden=rewardMode!=='courses';coursesScreen.innerHTML=renderCoursesPanel();
+    main.hidden=rewardMode!=='overview';const pending=coursesData?.pendingCount||0;const tabs=document.createElement('nav');tabs.className='fam-jumps';tabs.setAttribute('aria-label','واجهة العيلة');tabs.innerHTML=`<button type="button" data-family-mode="overview" aria-pressed="${rewardMode==='overview'}">برنامج العيلة</button><button type="button" data-family-mode="rewards" aria-pressed="${rewardMode==='rewards'}">النجوم والمتجر</button><button type="button" data-family-mode="results" aria-pressed="${rewardMode==='results'}">المقارنة والنتائج</button><button type="button" data-family-mode="courses" aria-pressed="${rewardMode==='courses'}">كورسات متاحة${pending?` · ${nfmt(pending)}`:''}</button>`;
+    root.append(main,rewardsScreen,resultsScreen,coursesScreen);root.prepend(tabs);
+    if(pending){const notice=document.createElement('button');notice.type='button';notice.dataset.courseNotification='';notice.dataset.courseNoticeOpen='';notice.className='fam-course-notice';notice.textContent=`🔔 وصلك ${nfmt(pending)} طلب كورس جديد · راجع الطلبات`;root.insertBefore(notice,main);}
   }
 
   async function load() {
     const current = gid;
     const start = weekStart();
     const rewardStart=prayerWeekStart();
-    const [f,d,t,p,w,rw]=await Promise.all([A.api('GET',`groups/${current}/family?today=${today()}`),A.api('GET',`groups/${current}/family/materials`),A.api('GET',`groups/${current}/family/tasks?today=${today()}`),A.api('GET',`groups/${current}/family/daily`),A.api('GET',`groups/${current}/family/week?start=${start}`),A.api('GET',`groups/${current}/family/rewards?start=${rewardStart}`)]);
+    const [f,d,t,p,w,rw,cr]=await Promise.all([A.api('GET',`groups/${current}/family?today=${today()}`),A.api('GET',`groups/${current}/family/materials`),A.api('GET',`groups/${current}/family/tasks?today=${today()}`),A.api('GET',`groups/${current}/family/daily`),A.api('GET',`groups/${current}/family/week?start=${start}`),A.api('GET',`groups/${current}/family/rewards?start=${rewardStart}`),A.api('GET',`groups/${current}/family/courses`)]);
     if (current !== gid) return;
     if (f.ok) data = f.data;
     if (d.ok) materials = d.data.materials;
@@ -336,10 +359,15 @@
     if (p.ok) daily = p.data.entries;
     if (w.ok) weekly = w.data;
     if (rw.ok) rewards=rw.data;
+    if (cr.ok) coursesData=cr.data;
     weeklyReport = null;
     if (canManage) { const report = await A.api('GET', `groups/${current}/family/report?start=${start}`); if (report.ok) weeklyReport = report.data; }
     render();
     refreshHomeAlerts(true);
+  }
+
+  async function refreshCourseNotifications(){
+    if(!gid||!canManage||document.hidden)return;const current=gid,r=await A.api('GET',`groups/${current}/family/courses`);if(!r.ok||current!==gid)return;coursesData=r.data;const tab=$('[data-family-mode="courses"]'),count=r.data.pendingCount||0;if(tab)tab.textContent=`كورسات متاحة${count?` · ${nfmt(count)}`:''}`;let notice=$('[data-course-notification]');if(count&&!notice){notice=document.createElement('button');notice.type='button';notice.dataset.courseNotification='';notice.dataset.courseNoticeOpen='';notice.className='fam-course-notice';$('#g-family')?.insertBefore(notice,$('#g-family').children[1]);}if(notice){if(count){notice.hidden=false;notice.textContent=`🔔 وصلك ${nfmt(count)} طلب كورس جديد · راجع الطلبات`; }else notice.remove();}
   }
 
   async function loadReminderPreference() {
@@ -385,6 +413,9 @@
   setInterval(() => { if (document.visibilityState === 'visible') refreshHomeAlerts(); }, 60_000);
 
   document.addEventListener('submit', async e => {
+    if(e.target.matches('[data-course-create]')){e.preventDefault();const form=e.target,err=form.querySelector('[data-course-error]'),body=Object.fromEntries(new FormData(form));const r=await A.api('POST',`groups/${gid}/family/courses`,body);if(!r.ok){err.textContent=r.data.message||'ما انضاف الكورس.';return}await load();return}
+    if(e.target.matches('[data-course-lesson-add]')){e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form)),r=await A.api('POST',`groups/${gid}/family/courses/${form.dataset.courseId}/lessons`,body);if(!r.ok){alert(r.data.message||'ما انضاف الدرس.');return}await load();return}
+    if(e.target.matches('[data-course-lesson-save]')){e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form)),r=await A.api('PATCH',`groups/${gid}/family/courses/${form.dataset.courseId}/lessons/${form.dataset.lessonId}`,body);if(!r.ok){alert(r.data.message||'ما انحفظ رابط الدرس.');return}await load();return}
     if (e.target.matches('[data-prayer-schedule-form]')) {
       e.preventDefault(); const form=e.target,err=form.querySelector('[data-prayer-schedule-error]'),week=[];
       const start=form.elements.start.value;
@@ -411,6 +442,7 @@
       const form = e.target, button = form.querySelector('[type=submit]'), err = form.querySelector('[data-family-error]');
       const v = Object.fromEntries(new FormData(form));
       v.share_study = form.elements.share_study.checked;
+      v.share_profile = form.elements.share_profile.checked;
       v.share_daily = form.elements.share_daily.checked;
       button.disabled = true; err.textContent = 'عم يحفظ…';
       const r = await A.api('PUT', `groups/${gid}/family`, v);
@@ -467,11 +499,16 @@
   });
 
   document.addEventListener('click', async e => {
-    const mode=e.target.closest('[data-family-mode]');if(mode){rewardMode=mode.dataset.familyMode;render();return}
+    const notice=e.target.closest('[data-course-notice-open]');if(notice){const r=await A.api('GET',`groups/${gid}/family/courses`);if(r.ok)coursesData=r.data;rewardMode='courses';render();return}
+    const mode=e.target.closest('[data-family-mode]');if(mode){rewardMode=mode.dataset.familyMode;if(rewardMode==='courses'){const r=await A.api('GET',`groups/${gid}/family/courses`);if(r.ok)coursesData=r.data;}render();return}
+    const metric=e.target.closest('[data-result-metric]');if(metric){resultsMetric=metric.dataset.resultMetric;selectedResult='';render();return}
+    const resultMember=e.target.closest('[data-result-member]');if(resultMember){selectedResult=selectedResult===resultMember.dataset.resultMember?'':resultMember.dataset.resultMember;render();return}
     const rewardWeek=e.target.closest('[data-reward-week]');if(rewardWeek){const step=Number(rewardWeek.dataset.rewardWeek);rewardWeekOffset=step===0?0:rewardWeekOffset+step;await load();return}
     const prayer=e.target.closest('[data-prayer-log]');if(prayer){prayer.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/prayers`,{prayer:prayer.dataset.prayerLog});if(!r.ok){alert(r.data.message||'ما تسجلت الصلاة.');prayer.disabled=false;return}await load();return}
     const reward=e.target.closest('[data-reward-item]');if(reward){reward.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/requests`,{item_id:reward.dataset.rewardItem});if(!r.ok){alert(r.data.message||'ما انبعت الطلب.');reward.disabled=false;return}await load();return}
     const resolve=e.target.closest('[data-reward-resolve]');if(resolve){resolve.disabled=true;const r=await A.api('PATCH',`groups/${gid}/family/rewards/requests/${resolve.dataset.requestId}`,{status:resolve.dataset.rewardResolve});if(!r.ok){alert(r.data.message||'ما تحدّث الطلب.');resolve.disabled=false;return}await load();return}
+    const courseRequest=e.target.closest('[data-course-request]');if(courseRequest){courseRequest.disabled=true;const r=await A.api('POST',`groups/${gid}/family/courses/${courseRequest.dataset.courseRequest}/requests`,{});if(!r.ok){alert(r.data.message||'ما انبعت طلب الكورس.');courseRequest.disabled=false;return}await load();rewardMode='courses';render();return}
+    const courseResolve=e.target.closest('[data-course-resolve]');if(courseResolve){courseResolve.disabled=true;const r=await A.api('PATCH',`groups/${gid}/family/courses/requests/${courseResolve.dataset.courseRequestId}`,{status:courseResolve.dataset.courseResolve});if(!r.ok){alert(r.data.message||'ما تحدّث الطلب.');courseResolve.disabled=false;return}await load();rewardMode='courses';render();return}
     const saveReminder = e.target.closest('[data-reminder-save]');
     if (saveReminder) {
       const form = saveReminder.closest('[data-reminder-form]'), err = form.querySelector('[data-reminder-error]');
@@ -533,4 +570,5 @@
   });
 
   if (A.me.email && A.me.approved) refreshHomeAlerts(true);
+  setInterval(refreshCourseNotifications,30_000);
 })();

@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-12. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v32.
+Last updated: 2026-12-12. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v34.
 
 ## The owner and how to work with him
 
@@ -109,7 +109,7 @@ Rules that bite:
 - **New accounts wait for approval** (`approved = 0`): they can only see/edit their own profile until he approves
   them in the "الإدارة" tab. Reject deletes a waiting account; approved accounts can only be switched off.
 - Group roles owner/admin/member; invite links are unique and **single-use** (use claimed atomically).
-- Members never see each other's emails or private plans. Family profile summaries are opt-in per member.
+- Members never see each other's emails or private plans. Regular members share a limited family progress summary; managers can opt in or out. Education profile and detailed daily logs remain separately opt-in.
 - On a shared device, local progress from a different account is cleared before syncing (`meta.owner` in sync.js).
 
 ## Navigation (page + public/*.js)
@@ -190,7 +190,7 @@ Rules that bite:
 - **Shipped 2026-12-03 (remote 0008 applied, VAPID_JWK deleted, Worker deployed):**
   pushed, artifact republished, offline copy rebuilt.**
 
-- 2026-12-08/09 Family workspace replaces the outing/ranking group interface: per-person education profile, opt-in weekly summary,
+- 2026-12-08/09 Family workspace replaces the outing/ranking group interface: per-person education profile, weekly summary,
   daily study log visible to managers only with separate member consent, family-assigned tasks with owner/admin controls, a lasting star per task completed, and a shared list of study material names (no file attachments).
   Existing groups,
   outings, ranking, khatma and their records remain in D1; their UI scripts are no longer part of the app shell. Migration `0009`
@@ -217,3 +217,5 @@ Rules that bite:
 
 - 2026-12-09 Approved family visual identity implemented: forest green #315f4d, paper #f4f5f2, Tajawal, rounded X5 mark and regenerated PWA icons. Light default, explicit persisted dark toggle. Real family overview, member grid, collapsible sections/forms/reports and calendar days (today expanded); per-space fold state survives navigation and refresh within the session. Sidebar sub-navigation limited to active section. Backend local checks: family 60/60; admin 17/17. Desktop/mobile light/dark inspected. Cache v31.
 - 2026-12-12 Family rewards: individual star ledger (5 earned stars/day cap across study, tasks/routines and on-time prayers), 10 new Syrian pounds per star, manager-configured Friday-to-Thursday prayer times with 30-minute Fajr and 25-minute defaults for other prayers, shop gifts/cash/credit and manager-approved requests, plus a separate family comparison/results screen. Migration `0016`; `src/family.ts`, `public/family.js`; cache v32. Verify new accounts start with their own zero balance and appear on the family comparison board.
+- 2026-12-12 Family course catalog: default English and Islamic foundations programs, individual member requests, manager in-app request notice and approval, per-member enrollment, ordered lessons, and manager-provided HTTPS video links. Separate interactive family results chart switches between stars and on-time prayer rate, with selectable member detail. Migration `0017`; `src/family.ts`, `public/family.js`; cache v33.
+- 2026-12-12 Progress sharing: regular family members always share a limited progress summary; the server enforces the rule. Managers can opt in or out for their own summary. Education profile and detailed daily logs each have separate opt-in controls. Migration `0018`; `src/family.ts`, `public/family.js`; cache v34. Local family checks: 97 passed.

@@ -116,8 +116,8 @@ Owners and admins can see the assigned tasks and their completion state.
 | Add a study material name | yes | yes | yes |
 | Delete a material name | own entries only | any entry | any entry |
 
-Turning off weekly-summary sharing immediately hides that member's education profile and summary from other family members. Daily
-study details use separate consent; the member can see their own log, while admins and owners see only entries from members who opted in.
+Regular members always share the limited weekly progress summary; the server enforces this. Owners and admins can choose whether
+to share their own summary. Education profile fields have a separate optional sharing control. Daily study details use separate consent; the member can see their own log, while admins and owners see only entries from members who opted in.
 Turning off daily sharing hides prior entries from managers without deleting them. The summary contains
 only totals: active days, focus minutes, course count, open and overdue personal tasks, and upcoming exam count. The server never
 returns the member's personal task titles or notes through the family API. Family-assigned tasks are separate from that private plan.
@@ -196,6 +196,20 @@ after the member turns on the separate daily-log sharing option.
   only family managers can approve or deny them, and a denial returns the reserved stars.
 - The family comparison screen shows active members' weekly earned stars and prayer on-time totals. Reward requests are
   visible only to the requesting member and family managers.
+
+## Family courses
+
+- Every active family member can request an available course; only the family owner/admin can approve or deny requests.
+- Approval creates an individual enrollment and reveals its ordered lesson plan. Video links are hidden from non-enrolled
+  members; managers add or change course lessons and HTTPS video links.
+- Managers see the pending request queue and an in-app notification while the family screen is open. No push notification
+  or message is sent outside the website.
+
+## Family progress sharing
+
+- Every regular family member shares a limited progress summary with the family. The server enforces this even if a client tries to turn it off.
+- Owners and admins can choose whether to share their own progress summary.
+- Education profile fields and detailed daily study logs have separate, optional sharing controls. Detailed logs are visible to managers only after the member opts in.
 
 ## Limits
 

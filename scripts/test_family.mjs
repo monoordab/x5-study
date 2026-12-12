@@ -79,7 +79,12 @@ await student.call('PUT', 'progress', { base: 0, data: {
   exams: [{ name: 'Final', date: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10) }],
 } });
 r = await owner.call('GET', `groups/${gid}/family`);
-expect('private profile hides study summary', r.data.members.find(m => m.id === student.id).summary, null);
+expect('member progress summary is shared even if client sends false', r.data.members.find(m => m.id === student.id).summary !== null, true);
+expect('education profile remains private independently', r.data.members.find(m => m.id === student.id).profile, null);
+r = await save({ level: 'bachelor', institution: 'Test University', program: 'IT', year: '2', subjects: 'Networks; Databases', share_study: false, share_profile: true });
+expect('member can separately share education profile', r.data.profileShared, true);
+r = await owner.call('GET', `groups/${gid}/family`);
+expect('profile opt-in reveals education fields', r.data.members.find(m => m.id === student.id).profile.institution, 'Test University');
 r = await save({ level: 'bachelor', institution: 'Test University', program: 'IT', year: '2', subjects: 'Networks; Databases', share_study: true });
 expect('student opts into summary sharing', r.status, 200);
 r = await owner.call('GET', `groups/${gid}/family`);
@@ -181,14 +186,41 @@ expect('other member cannot delete a material name', (await sibling.call('DELETE
 r = await student.call('DELETE', `groups/${gid}/family/materials/${materialId}`);
 expect('creator deletes own material name', r.status, 200);
 expect('material name removed from list', (await student.call('GET', `groups/${gid}/family/materials`)).data.materials.length, 0);
-r = await save({ level: 'bachelor', institution: 'Test University', program: 'IT', year: '2', subjects: 'Networks; Databases', share_study: false });
-expect('student revokes sharing', r.status, 200);
+r = await save({ level: 'bachelor', institution: 'Test University', program: 'IT', year: '2', subjects: 'Networks; Databases', share_study: false, share_profile: false });
+expect('member cannot disable mandatory progress sharing', r.data.shared, true);
 r = await save({ level: 'bachelor', institution: 'Test University', program: 'IT', year: '2', subjects: 'Networks; Databases', share_study: false, share_daily: false });
 expect('student can revoke daily sharing separately', r.data.shareDaily, false);
 expect('daily entries become hidden after consent is revoked', (await owner.call('GET', `groups/${gid}/family/daily`)).data.entries.length, 0);
 r = await owner.call('GET', `groups/${gid}/family`);
 shared = r.data.members.find(m => m.id === student.id);
-expect('revoked summary becomes private immediately', shared.summary, null);
+expect('member progress summary stays shared', shared.summary !== null, true);
+expect('education profile can be hidden separately', shared.profile, null);
+
+const courseList = await student.call('GET', `groups/${gid}/family/courses`);
+expect('family catalog includes English and religious courses', courseList.data.courses.length >= 2, true);
+const english = courseList.data.courses.find(c => c.slug === 'english-foundations');
+expect('English course includes an organized lesson plan', english.lessons.length >= 8, true);
+expect('member requests English course access', (await student.call('POST', `groups/${gid}/family/courses/${english.id}/requests`, {})).status, 201);
+const courseQueue = await owner.call('GET', `groups/${gid}/family/courses`);
+expect('manager receives an in-app pending course request', courseQueue.data.pendingCount, 1);
+const englishRequest = courseQueue.data.requests.find(x => x.user_id === student.id);
+expect('manager approves the course request', (await owner.call('PATCH', `groups/${gid}/family/courses/requests/${englishRequest.id}`, { status: 'approved' })).status, 200);
+let studentCourses = await student.call('GET', `groups/${gid}/family/courses`);
+const enrolledEnglish = studentCourses.data.courses.find(c => c.id === english.id);
+expect('approval enrolls member and unlocks the course program', enrolledEnglish.enrolled, true);
+expect('member can view the lesson plan after approval', enrolledEnglish.lessons.length >= 8, true);
+const firstLesson = enrolledEnglish.lessons[0];
+expect('course video links are blank before manager adds them', firstLesson.video_url, '');
+expect('non-manager cannot add lessons or video links', (await student.call('POST', `groups/${gid}/family/courses/${english.id}/lessons`, { title: 'Unauthorized' })).status, 403);
+expect('manager adds a video link to an English lesson', (await owner.call('PATCH', `groups/${gid}/family/courses/${english.id}/lessons/${firstLesson.id}`, { title: firstLesson.title, video_url: 'https://example.com/lesson-1' })).status, 200);
+studentCourses = await student.call('GET', `groups/${gid}/family/courses`);
+expect('enrolled member sees manager-provided lesson video', studentCourses.data.courses.find(c => c.id === english.id).lessons[0].video_url, 'https://example.com/lesson-1');
+expect('another family member cannot view unapproved course videos', (await sibling.call('GET', `groups/${gid}/family/courses`)).data.courses.find(c => c.id === english.id).lessons[0].video_url, '');
+const dini = studentCourses.data.courses.find(c => c.slug === 'islamic-foundations');
+const diniReq = await student.call('POST', `groups/${gid}/family/courses/${dini.id}/requests`, {});
+expect('member may request the second suggested course', diniReq.status, 201);
+expect('manager can decline a course request', (await owner.call('PATCH', `groups/${gid}/family/courses/requests/${diniReq.data.id}`, { status: 'denied' })).status, 200);
+expect('member may request a declined course again', (await student.call('POST', `groups/${gid}/family/courses/${dini.id}/requests`, {})).status, 201);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;

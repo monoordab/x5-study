@@ -10,7 +10,7 @@ const HIDDEN = () => fail(404, 'not_found', 'مساحة العيلة مو موج
 type ProfileRow = {
   id: string; name: string; color: string; role: string; joined_at: number;
   level: string | null; institution: string | null; program: string | null; year: string | null; subjects: string | null;
-  share_study: number; share_daily: number; stars: number; progress: string | null; updated_at: number | null;
+  share_study: number; share_profile: number; share_daily: number; stars: number; progress: string | null; updated_at: number | null;
 };
 type StudyData = {
   courses?: unknown[]; todos?: { done?: boolean; due?: string }[]; exams?: { name?: string; date?: string }[];
@@ -44,6 +44,7 @@ async function family(req: Request, env: Env, me: User, gid: string, url: URL) {
   const { results } = await env.DB.prepare(
     `SELECT u.id, u.display_name AS name, u.color, m.role, m.joined_at,
             p.level, p.institution, p.program, p.year, p.subjects, COALESCE(p.share_study, 0) AS share_study,
+            COALESCE(p.share_profile, 0) AS share_profile,
             pr.data AS progress, pr.updated_at,
             COALESCE((SELECT COUNT(*) FROM family_star_awards s WHERE s.group_id = m.group_id AND s.user_id = m.user_id), 0) +
             COALESCE((SELECT COUNT(*) FROM family_routine_star_awards s WHERE s.group_id = m.group_id AND s.user_id = m.user_id), 0) AS stars,
@@ -56,13 +57,14 @@ async function family(req: Request, env: Env, me: User, gid: string, url: URL) {
   ).bind(gid).all<ProfileRow>();
   const today = todayFrom(url);
   const members = results.map(row => {
-    const self = row.id === me.id, shared = !!row.share_study;
-    const visible = self || shared;
+    const self = row.id === me.id, shared = familyManager(row.role) ? !!row.share_study : true;
+    const profileShared = !!row.share_profile;
+    const visible = self || profileShared;
     const profile = visible ? {
       level: row.level || '', institution: row.institution || '', program: row.program || '', year: row.year || '', subjects: row.subjects || '',
     } : null;
     return {
-      id: row.id, name: row.name, color: row.color, role: row.role, self, shared,
+      id: row.id, name: row.name, color: row.color, role: row.role, self, shared, profileShared,
       shareDaily: self && !!row.share_daily, stars: row.stars,
       profile,
       summary: shared ? studySummary(row.progress, today) : null,
@@ -73,22 +75,25 @@ async function family(req: Request, env: Env, me: User, gid: string, url: URL) {
 }
 
 async function saveProfile(req: Request, env: Env, me: User, gid: string) {
-  if (!(await myRole(env, gid, me.id))) return HIDDEN();
-  const body = await readJson<{ level?: unknown; institution?: unknown; program?: unknown; year?: unknown; subjects?: unknown; share_study?: unknown; share_daily?: unknown }>(req, 8 * 1024);
+  const role = await myRole(env, gid, me.id);
+  if (!role) return HIDDEN();
+  const body = await readJson<{ level?: unknown; institution?: unknown; program?: unknown; year?: unknown; subjects?: unknown; share_study?: unknown; share_profile?: unknown; share_daily?: unknown }>(req, 8 * 1024);
   if (!body || typeof body.share_study !== 'boolean') return fail(400, 'bad_profile', 'اختار إذا بدك تشارك ملخص دراستك مع العيلة.');
   const level = cleanField(body.level, 40), institution = cleanField(body.institution, 100);
   const program = cleanField(body.program, 100), year = cleanField(body.year, 30), subjects = cleanField(body.subjects, 300);
-  const old = await env.DB.prepare('SELECT share_daily FROM family_profiles WHERE group_id = ? AND user_id = ?').bind(gid, me.id).first<{ share_daily: number }>();
+  const old = await env.DB.prepare('SELECT share_daily, share_profile FROM family_profiles WHERE group_id = ? AND user_id = ?').bind(gid, me.id).first<{ share_daily: number; share_profile: number }>();
   const shareDaily = typeof body.share_daily === 'boolean' ? body.share_daily : !!old?.share_daily;
+  const summaryShared = familyManager(role) ? body.share_study : true;
+  const profileShared = typeof body.share_profile === 'boolean' ? body.share_profile : !!old?.share_profile;
   await env.DB.prepare(
-    `INSERT INTO family_profiles (group_id, user_id, level, institution, program, year, subjects, share_study, share_daily, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO family_profiles (group_id, user_id, level, institution, program, year, subjects, share_study, share_profile, share_daily, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(group_id, user_id) DO UPDATE SET level = excluded.level, institution = excluded.institution,
        program = excluded.program, year = excluded.year, subjects = excluded.subjects,
-       share_study = excluded.share_study, share_daily = excluded.share_daily, updated_at = excluded.updated_at`
-  ).bind(gid, me.id, level, institution, program, year, subjects, body.share_study ? 1 : 0, shareDaily ? 1 : 0, Date.now()).run();
-  await log(env, me.id, gid, body.share_study ? 'family_share_on' : 'family_share_off', me.id);
-  return json({ ok: true, shared: body.share_study, shareDaily });
+       share_study = excluded.share_study, share_profile = excluded.share_profile, share_daily = excluded.share_daily, updated_at = excluded.updated_at`
+  ).bind(gid, me.id, level, institution, program, year, subjects, summaryShared ? 1 : 0, profileShared ? 1 : 0, shareDaily ? 1 : 0, Date.now()).run();
+  await log(env, me.id, gid, summaryShared ? 'family_share_on' : 'family_share_off', me.id);
+  return json({ ok: true, shared: summaryShared, profileShared, shareDaily });
 }
 
 const familyManager = (role: string | null) => role === 'owner' || role === 'admin';
@@ -546,8 +551,63 @@ async function deleteTask(env: Env, me: User, gid: string, tid: string) {
   return json({ ok: true });
 }
 
+const DEFAULT_COURSES = [
+  { slug: 'english-foundations', title: 'الإنكليزي من البداية', description: 'برنامج تدريجي للمفردات والقواعد والمحادثة والاستماع.', lessons: ['الأصوات والحروف والتهجئة','التعارف والتحيات','الضمائر وفعل be','مفردات البيت والدراسة','المضارع البسيط والعادات','النفي والأسئلة','الوقت والتاريخ والروتين','الماضي البسيط والحكايات','المستقبل والخطط','محادثة ومراجعة شاملة'] },
+  { slug: 'islamic-foundations', title: 'أساسيات دينية', description: 'برنامج تأسيسي متدرج في العبادات والقرآن والسيرة والأخلاق.', lessons: ['أركان الإيمان والإسلام','الطهارة والاستعداد للصلاة','الصلوات الخمس ومعانيها','قراءة القرآن وآداب التلاوة','الأذكار اليومية ومعاني مختارة','السيرة النبوية ومحطات منها','الأخلاق والحقوق في التعامل','الصيام والزكاة: مفاهيم أساسية','مراجعة وتطبيقات عملية'] },
+];
+
+async function ensureDefaultCourses(env: Env,gid: string,createdBy: string) {
+  for(const seed of DEFAULT_COURSES){
+    let course=await env.DB.prepare('SELECT id FROM family_courses WHERE group_id=? AND slug=?').bind(gid,seed.slug).first<{id:string}>();
+    if(!course){const id=crypto.randomUUID(),now=Date.now();await env.DB.prepare('INSERT OR IGNORE INTO family_courses(id,group_id,slug,title,description,created_by,created_at) VALUES(?,?,?,?,?,?,?)').bind(id,gid,seed.slug,seed.title,seed.description,createdBy,now).run();course=await env.DB.prepare('SELECT id FROM family_courses WHERE group_id=? AND slug=?').bind(gid,seed.slug).first<{id:string}>();}
+    if(course){const count=await env.DB.prepare('SELECT COUNT(*) AS n FROM family_course_lessons WHERE course_id=?').bind(course.id).first<{n:number}>();if(!count?.n){const now=Date.now();await env.DB.batch(seed.lessons.map((title,i)=>env.DB.prepare('INSERT OR IGNORE INTO family_course_lessons(id,course_id,position,title,created_at,updated_at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),course!.id,i+1,title,now,now)));}}
+  }
+}
+
+async function familyCourses(env:Env,me:User,gid:string){
+ const role=await myRole(env,gid,me.id);if(!role)return HIDDEN();const isManager=familyManager(role);
+ const owner=await env.DB.prepare("SELECT user_id FROM group_members WHERE group_id=? AND role='owner'").bind(gid).first<{user_id:string}>();await ensureDefaultCourses(env,gid,owner?.user_id||me.id);
+ const [courses,enrollments,requests,queue]=await Promise.all([
+  env.DB.prepare('SELECT id,title,description,slug FROM family_courses WHERE group_id=? AND active=1 ORDER BY CASE slug WHEN \'english-foundations\' THEN 0 WHEN \'islamic-foundations\' THEN 1 ELSE 2 END,title').bind(gid).all<{id:string;title:string;description:string;slug:string|null}>(),
+  env.DB.prepare('SELECT course_id FROM family_course_enrollments WHERE group_id=? AND user_id=? AND active=1').bind(gid,me.id).all<{course_id:string}>(),
+  env.DB.prepare('SELECT course_id,status,created_at FROM family_course_requests WHERE group_id=? AND user_id=? ORDER BY created_at DESC').bind(gid,me.id).all<{course_id:string;status:string;created_at:number}>(),
+  env.DB.prepare(`SELECT r.id,r.course_id,r.user_id,r.created_at,u.display_name AS name,c.title AS course_title FROM family_course_requests r JOIN users u ON u.id=r.user_id JOIN family_courses c ON c.id=r.course_id WHERE r.group_id=? AND r.status='pending' ORDER BY r.created_at`).bind(gid).all(),
+ ]);
+ const enrolled=new Set(enrollments.results.map(x=>x.course_id)),latest=new Map<string,{status:string;created_at:number}>();for(const r of requests.results)if(!latest.has(r.course_id))latest.set(r.course_id,{status:r.status,created_at:r.created_at});
+ const list=await Promise.all(courses.results.map(async c=>{const open=isManager||enrolled.has(c.id);const lessons=await env.DB.prepare('SELECT id,position,title,description,video_url FROM family_course_lessons WHERE course_id=? ORDER BY position').bind(c.id).all<{id:string;position:number;title:string;description:string;video_url:string}>();return {...c,enrolled:enrolled.has(c.id),canViewLessons:open,request:latest.get(c.id)||null,lessons:lessons.results.map(l=>({...l,video_url:open?l.video_url:''}))};}));
+ return json({courses:list,requests:isManager?queue.results:[],canManage:isManager,pendingCount:isManager?queue.results.length:0});
+}
+
+async function requestFamilyCourse(env:Env,me:User,gid:string,cid:string){
+ if(!(await myRole(env,gid,me.id)))return HIDDEN();const course=await env.DB.prepare('SELECT title FROM family_courses WHERE id=? AND group_id=? AND active=1').bind(cid,gid).first<{title:string}>();if(!course)return HIDDEN();
+ const enrolled=await env.DB.prepare('SELECT 1 FROM family_course_enrollments WHERE group_id=? AND course_id=? AND user_id=? AND active=1').bind(gid,cid,me.id).first();if(enrolled)return fail(409,'already_enrolled','إنت مسجل بهالكورس من قبل.');
+ const pending=await env.DB.prepare("SELECT 1 FROM family_course_requests WHERE group_id=? AND course_id=? AND user_id=? AND status='pending'").bind(gid,cid,me.id).first();if(pending)return fail(409,'request_pending','طلبك لسا عند المشرف.');
+ const id=crypto.randomUUID(),now=Date.now();await env.DB.prepare('INSERT INTO family_course_requests(id,group_id,user_id,course_id,created_at) VALUES(?,?,?,?,?)').bind(id,gid,me.id,cid,now).run();await log(env,me.id,gid,'family_course_request',me.id,course.title);return json({id,status:'pending'},201);
+}
+
+async function resolveFamilyCourse(req:Request,env:Env,me:User,gid:string,rid:string){
+ const role=await myRole(env,gid,me.id);if(!role)return HIDDEN();if(!familyManager(role))return fail(403,'forbidden','المشرف بس بيقبل طلبات الكورسات.');const status=(await readJson<{status?:string}>(req,2048))?.status;if(status!=='approved'&&status!=='denied')return fail(400,'bad_status','اختار قبول أو رفض.');
+ const request=await env.DB.prepare("SELECT user_id,course_id FROM family_course_requests WHERE id=? AND group_id=? AND status='pending'").bind(rid,gid).first<{user_id:string;course_id:string}>();if(!request)return fail(409,'already_resolved','انحسم هالطلب من قبل.');const now=Date.now();const changed=await env.DB.prepare("UPDATE family_course_requests SET status=?,resolved_at=?,resolved_by=? WHERE id=? AND group_id=? AND status='pending'").bind(status,now,me.id,rid,gid).run();if(!changed.meta.changes)return fail(409,'already_resolved','انحسم هالطلب من قبل.');
+ if(status==='approved')await env.DB.prepare('INSERT OR IGNORE INTO family_course_enrollments(group_id,course_id,user_id,request_id,enrolled_at,enrolled_by) VALUES(?,?,?,?,?,?)').bind(gid,request.course_id,request.user_id,rid,now,me.id).run();await log(env,me.id,gid,'family_course_resolve',request.user_id,status);return json({ok:true,status});
+}
+
+async function createFamilyCourse(req:Request,env:Env,me:User,gid:string){
+ const role=await myRole(env,gid,me.id);if(!role)return HIDDEN();if(!familyManager(role))return fail(403,'forbidden','المشرف بس بيضيف كورسات.');const b=await readJson<{title?:unknown;description?:unknown}>(req,4096),title=cleanField(b?.title,100),description=cleanField(b?.description,400);if(!title)return fail(400,'bad_course','اكتب اسم الكورس.');const id=crypto.randomUUID(),now=Date.now();await env.DB.prepare('INSERT INTO family_courses(id,group_id,title,description,created_by,created_at) VALUES(?,?,?,?,?,?)').bind(id,gid,title,description,me.id,now).run();return json({id,title,description},201);
+}
+
+async function saveCourseLesson(req:Request,env:Env,me:User,gid:string,cid:string,lid?:string){
+ const role=await myRole(env,gid,me.id);if(!role)return HIDDEN();if(!familyManager(role))return fail(403,'forbidden','إضافة الدروس وروابط الفيديو للمشرف.');const course=await env.DB.prepare('SELECT id FROM family_courses WHERE id=? AND group_id=?').bind(cid,gid).first();if(!course)return HIDDEN();const b=await readJson<{title?:unknown;description?:unknown;video_url?:unknown}>(req,4096),title=cleanField(b?.title,120),description=cleanField(b?.description,400),video=cleanField(b?.video_url,500);if(!title)return fail(400,'bad_lesson','اكتب عنوان الدرس.');if(video&&!/^https:\/\//i.test(video))return fail(400,'bad_video_url','رابط الفيديو لازم يبدأ بـ https://');const now=Date.now();
+ if(lid){const result=await env.DB.prepare('UPDATE family_course_lessons SET title=?,description=?,video_url=?,updated_at=? WHERE id=? AND course_id=?').bind(title,description,video,now,lid,cid).run();if(!result.meta.changes)return HIDDEN();return json({ok:true});}
+ const pos=await env.DB.prepare('SELECT COALESCE(MAX(position),0)+1 AS n FROM family_course_lessons WHERE course_id=?').bind(cid).first<{n:number}>(),id=crypto.randomUUID();await env.DB.prepare('INSERT INTO family_course_lessons(id,course_id,position,title,description,video_url,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(id,cid,pos?.n||1,title,description,video,now,now).run();return json({id,position:pos?.n||1},201);
+}
+
 type Handler = (r: Request, e: Env, u: User, m: RegExpMatchArray, url: URL) => Promise<Response>;
 const ROUTES: [string, RegExp, Handler][] = [
+  ['GET', new RegExp(`^/api/groups/${ID}/family/courses$`), (_r,e,u,m)=>familyCourses(e,u,m[1])],
+  ['POST', new RegExp(`^/api/groups/${ID}/family/courses$`), (r,e,u,m)=>createFamilyCourse(r,e,u,m[1])],
+  ['POST', new RegExp(`^/api/groups/${ID}/family/courses/${ITEM_ID}/requests$`), (_r,e,u,m)=>requestFamilyCourse(e,u,m[1],m[2])],
+  ['POST', new RegExp(`^/api/groups/${ID}/family/courses/${ITEM_ID}/lessons$`), (r,e,u,m)=>saveCourseLesson(r,e,u,m[1],m[2])],
+  ['PATCH', new RegExp(`^/api/groups/${ID}/family/courses/${ITEM_ID}/lessons/${ITEM_ID}$`), (r,e,u,m)=>saveCourseLesson(r,e,u,m[1],m[2],m[3])],
   ['GET', new RegExp(`^/api/groups/${ID}/family/rewards$`), (_r,e,u,m,url)=>rewardOverview(e,u,m[1],url)],
   ['PUT', new RegExp(`^/api/groups/${ID}/family/rewards/prayer-schedule$`), (r,e,u,m)=>savePrayerSchedule(r,e,u,m[1])],
   ['POST', new RegExp(`^/api/groups/${ID}/family/rewards/prayers$`), (r,e,u,m)=>logPrayer(r,e,u,m[1])],
@@ -573,6 +633,8 @@ const ROUTES: [string, RegExp, Handler][] = [
 ];
 
 export async function familyRoute(req: Request, env: Env, me: User, url: URL): Promise<Response | null> {
+  const courseRequest=url.pathname.match(new RegExp(`^/api/groups/${ID}/family/courses/requests/${ITEM_ID}$`));
+  if(courseRequest&&req.method==='PATCH')return resolveFamilyCourse(req,env,me,courseRequest[1],courseRequest[2]);
   const resolved=url.pathname.match(new RegExp(`^/api/groups/${ID}/family/rewards/requests/${ITEM_ID}$`));
   if(resolved&&req.method==='PATCH')return resolveReward(req,env,me,resolved[1],resolved[2]);
   for (const [method, re, fn] of ROUTES) {
