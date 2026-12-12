@@ -180,8 +180,8 @@
       ${log}
       <div class="card" style="display:flex;flex-direction:column;gap:8px">
         ${my === 'owner'
-          ? `<span class="muted">إنت المسؤول. لتطلع، سلّم الإدارة لفرد تاني أول.</span>${armBtn('delete', 'احذف مساحة العيلة', 'متأكد؟ رح تنحذف لكل الأفراد', true)}`
-          : armBtn('leave', 'غادر مساحة العيلة', 'متأكد؟ اكبس كمان مرة', true)}
+          ? `<span class="muted">إنت المسؤول. إدارة المساحة من صلاحياتك.</span>${armBtn('delete', 'احذف مساحة العيلة', 'متأكد؟ رح تنحذف لكل الأفراد', true)}`
+          : ''}
       </div>
       <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
     window.dispatchEvent(new CustomEvent('x5-family-detail', { detail: { id: d.group.id, name: d.group.name, role: my } }));
