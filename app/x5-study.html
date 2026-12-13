@@ -522,6 +522,93 @@ body{background:radial-gradient(circle at 88% 1%,color-mix(in srgb,var(--accent)
   #view-groups .tile{min-height:88px;flex-direction:row;align-items:center;justify-content:flex-start;gap:16px}
   #view-groups .tile>span:last-child{display:grid;gap:3px}
 }
+/* Fernly-inspired shell, adapted for the Arabic family planner. */
+:root{
+  --bg:#e9ece9;--surface:#fff;--raised:#f4f6f4;--sunk:#e8ede9;--ink:#172119;--muted:#56645b;--faint:#718076;--line:#e1e8e2;
+  --accent:#176c43;--soft:#e6f2e9;--on-accent:#fff;--accent-ink:#135d39;--done:#217c4d;--ok:#217c4d;--warn:#946718;
+  --d-lang:#176c43;--d-code:#4d68a2;--d-deen:#9b772f;--d-read:#a76858;--d-todo:#176c43;--r:20px;
+}
+:root[data-theme="dark"]{
+  --bg:#0e1510;--surface:#17231b;--raised:#1d2b22;--sunk:#25392b;--ink:#eff6f0;--muted:#b7c8ba;--faint:#91a695;--line:#304337;
+  --accent:#83d6a5;--soft:#253b2d;--on-accent:#102419;--accent-ink:#a2e8bc;--done:#89d8a8;--ok:#89d8a8;--warn:#e5bf78;
+  --d-lang:#89d8a8;--d-code:#a7bce4;--d-deen:#e5bf78;--d-read:#e4b7a3;--d-todo:#89d8a8;
+}
+body{background:var(--bg);padding-block:12px calc(150px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:1536px;gap:18px;min-width:0}
+.wrap>header{min-height:72px;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:12px 20px;box-shadow:0 2px 12px #163a2510;gap:12px}
+.wrap>header .logo{width:38px;height:38px}
+.brand{display:grid;align-content:center;gap:0;min-width:0}
+.app-name{font-family:var(--display);font-size:1.04rem;font-weight:800;line-height:1.1;white-space:nowrap}
+.status{font-size:.72rem;line-height:1.3}
+#themeToggle{width:42px;height:42px;min-width:42px;padding:0;border-radius:50%;background:var(--raised);font-size:0;display:grid;place-items:center;box-shadow:none}
+#themeToggle::before{content:'☾';font-size:1.45rem;font-weight:700;line-height:1;color:var(--ink)}
+:root[data-theme="dark"] #themeToggle::before{content:'☀';font-size:1.2rem}
+.wrap>header .x5acct{min-height:42px;padding:5px 10px 5px 6px;background:var(--raised);border:1px solid var(--line);box-shadow:none}
+.page-heading{display:flex;align-items:end;justify-content:space-between;min-width:0;padding:12px 5px 2px}
+.page-heading>div{min-width:0}
+.page-heading .section-path{display:block;color:var(--accent-ink);font-size:.78rem;font-weight:700;margin-bottom:3px}
+.page-heading .section-path[hidden]{display:none}
+.page-heading h1{font-size:clamp(1.8rem,3vw,2.45rem);font-weight:800;line-height:1.15;letter-spacing:-.025em}
+#pageSubtitle{color:var(--muted);font-size:.94rem;margin-top:3px}
+.view{gap:17px}.sub{gap:17px}.sec{gap:12px}
+.card,.tile,.stat,.list,.fam-week-day,.fam-course-card{background:var(--surface);border:1px solid var(--line);border-radius:21px;box-shadow:0 1px 2px #17211908,0 12px 28px -17px #17211930}
+.card{padding:18px}.tile{padding:18px}
+.card:hover,.tile:hover,.fam-course-card:hover{box-shadow:0 3px 8px #1721190a,0 18px 34px -18px #17211938}
+.btn,.fab{min-height:44px;border-radius:999px;background:linear-gradient(180deg,#218651,var(--accent));color:var(--on-accent);padding-inline:19px;box-shadow:0 8px 18px -11px #0f5632a8}
+:root[data-theme="dark"] .btn,:root[data-theme="dark"] .fab{background:var(--accent);box-shadow:none}
+.btn.ghost{background:var(--surface);border:1.5px solid var(--accent);color:var(--accent-ink);box-shadow:none}
+.mini,.act,.subtab{border-radius:999px}
+.subtabs,.secsubs{gap:6px;min-height:48px;align-items:center}
+.subtab{min-height:39px;padding-inline:16px}
+.subtab[aria-selected="true"]{background:var(--accent);color:var(--on-accent);box-shadow:0 6px 16px -10px var(--accent)}
+#view-home .daybar{background:linear-gradient(135deg,#196d45,#0d3d2c);border-radius:22px;box-shadow:0 18px 30px -20px #0d3d2c99}
+#view-home .daybar:after{content:'';position:absolute;inset:-30% auto -30% -15%;width:50%;background:repeating-radial-gradient(circle at 70% 70%,transparent 0 15px,#ffffff14 16px 17px);pointer-events:none}
+.sumhero>div:first-child,#g-family .fam-overview>div:first-child{background:linear-gradient(135deg,#176c43,#0d3d2c);color:#fff;border-color:transparent;box-shadow:0 18px 28px -18px #0d3d2ca0}
+.sumhero>div:first-child span,#g-family .fam-overview>div:first-child span{color:#d8ecde}
+#g-family .fam-overview{gap:13px}
+#g-family .fam-overview>div{border-radius:20px;box-shadow:0 1px 2px #17211908,0 12px 28px -17px #17211930}
+#g-family nav.fam-jumps{border:0;background:var(--sunk);border-radius:18px;padding:5px}
+#g-family nav.fam-jumps button{border-radius:13px}
+#g-family nav.fam-jumps button[aria-pressed=true]{background:var(--surface);color:var(--accent-ink);box-shadow:0 3px 10px #1721191a}
+.fam-result-row,.fam-prayer,.fam-wallet>div{box-shadow:0 1px 2px #17211908,0 12px 28px -17px #17211930}
+.field{min-height:42px;border-radius:13px;background:var(--surface)}
+@media(min-width:900px){
+  body{padding-inline-start:276px;padding-inline-end:14px;padding-block:14px}
+  .wrap{min-height:calc(100dvh - 28px);background:var(--raised);border-radius:27px;padding:18px 22px 30px}
+  .nav{inset:14px 14px 14px auto;width:246px;background:var(--surface);border:1px solid var(--line);border-radius:27px;padding:22px 14px;box-shadow:0 1px 2px #1721190c;gap:3px}
+  .navbrand{font-size:1.3rem;color:var(--ink);border:0;margin:0;padding:2px 10px 24px}
+  .navbrand svg{width:38px;height:38px}
+  .nav .tab,.nav .navsubs button{color:var(--muted)}
+  .nav .tab{min-height:47px;font-size:.95rem;font-weight:600}
+  .nav .tab[aria-selected=true],.nav .tab:hover,.nav .navsubs button[aria-selected=true],.nav .navsubs button:hover{background:var(--soft);color:var(--accent-ink)}
+  .nav .tab[aria-selected=true]::before{content:'';position:absolute;inset:9px auto 9px -15px;width:4px;border-radius:0 6px 6px 0;background:var(--accent)}
+  .navsubs{padding-bottom:8px}
+  .wrap>header>.logo{display:block}
+  .fab{position:static;order:2;margin:0;box-shadow:0 8px 18px -11px #0f5632a8}
+  .wrap>header>.x5acct{order:3}
+}
+@media(max-width:899px){
+  .nav{inset:auto 12px calc(10px + env(safe-area-inset-bottom,0px)) 12px;border:1px solid var(--line);border-radius:999px;padding:6px;box-shadow:0 12px 34px #162c1b29}
+  .nav .tab{min-height:52px;border-radius:999px}
+  .nav .tab[aria-selected=true]{background:linear-gradient(180deg,#218651,#0e4b32);color:#fff;border-radius:999px}
+  .fab{inset:auto 16px calc(92px + env(safe-area-inset-bottom,0px)) 16px;box-shadow:0 0 0 6px var(--bg),0 10px 24px #0f56323d}
+}
+@media(max-width:600px){
+  body{padding-inline:12px;padding-block-start:12px}
+  .wrap{gap:13px}
+  .wrap>header{min-height:64px;padding:10px 12px;gap:8px;border-radius:22px}
+  .wrap>header .logo{width:34px;height:34px}
+  .app-name{font-size:.95rem}
+  #themeToggle{width:38px;height:38px;min-width:38px}
+  .page-heading{padding:10px 8px 0}
+  .page-heading h1{font-size:1.78rem}
+  #pageSubtitle{font-size:.84rem}
+  #view-more .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view-more .tile{min-height:116px}
+  #view-groups .tile{min-height:90px}
+  .card{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){.btn,.fab,.tile,.card{transition:none}}
 </style>
 
 <div class="wrap">
@@ -531,7 +618,7 @@ body{background:radial-gradient(circle at 88% 1%,color-mix(in srgb,var(--accent)
     <path d="M30 38 L56 82 M56 38 L30 82" stroke="#ffffff" stroke-width="12" stroke-linecap="round" fill="none"/>
     <path d="M92 40 H72 L69 58 Q75 54 82 55 Q93 57 93 68 Q93 82 80 82 Q71 82 66 75" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   </svg>
-  <div class="brand"><span class="section-path" id="sectionPath" hidden></span><h1 id="pageTitle">اليوم</h1><span class="status" id="status">جاري التحميل…</span></div>
+  <div class="brand"><strong class="app-name" dir="ltr">X5 Plan</strong><span class="status" id="status">جاري التحميل…</span></div>
   <button class="mini" id="themeToggle" type="button" aria-label="تبديل المظهر">المظهر الداكن</button>
   <button class="fab" id="fab" type="button">مهمة جديدة</button>
 </header>
@@ -548,6 +635,7 @@ body{background:radial-gradient(circle at 88% 1%,color-mix(in srgb,var(--accent)
   <div class="navitem" hidden><button class="tab" role="tab" data-sec="groups" id="tab-groups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 4a4 4 0 010 7M18 14a7 7 0 014 7"/></svg><span>العيلة</span></button></div>
   <div class="navitem"><button class="tab" role="tab" data-sec="more" id="tab-tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" style="stroke-width:3.6"/></svg><span>المزيد</span></button></div>
 </nav>
+<div class="page-heading"><div><span class="section-path" id="sectionPath" hidden></span><h1 id="pageTitle">اليوم</h1><p id="pageSubtitle">برنامجك اليوم، خطوة بخطوة.</p></div></div>
 <div class="secsubs" id="secSubs" role="tablist" aria-label="أقسام فرعية" hidden></div>
 
 <!-- اليوم -->
@@ -1808,6 +1896,7 @@ function renderAll(){
    (groups, outing, admin) and talk to the page through window.X5Nav and the 'x5-view' event. */
 const SEC_OF={home:'home',todo:'home',habits:'home',summary:'home',exams:'study',lang:'study',code:'study',read:'study',deen:'deen',groups:'groups',outing:'groups',more:'more',tools:'more',admin:'more'};
 const SEC_TITLE={home:'اليوم',study:'دراستي',deen:'ديني',groups:'العيلة',more:'المزيد'};
+const SEC_SUBTITLE={home:'برنامجك اليوم، خطوة بخطوة.',study:'كورساتك وامتحاناتك وقراءتك بمكان واحد.',deen:'وردك وأذكارك وتقدّمك.',groups:'أفراد العيلة وخططهم وتقدّمهم بمكان واحد.',more:'أدواتك وإعدادات حسابك.'};
 const studySubs=()=>[['lang',BASIC?'كورساتي':'لغات'],...(BASIC?[]:[['code','برمجة']]),...state.sections.map(s=>[s.id,CATS[s.id]]),['exams','امتحانات'],['read','قراءة']];
 const HOME_SUBS=[['home','يومي'],['todo','مهامي'],['habits','عاداتي'],['summary','ملخّصي']];
 const secOf=v=>isSec(v)?'study':SEC_OF[v];
@@ -1825,6 +1914,7 @@ function show(v){
   const pages = sec==='study' ? studySubs() : HOME_SUBS;
   const title = pages.find(([id])=>id===v)?.[1] || ({tools:'الأدوات',admin:'الإدارة'})[v] || SEC_TITLE[sec];
   $('#pageTitle').textContent=title;
+  $('#pageSubtitle').textContent=SEC_SUBTITLE[sec]||'';
   $('#sectionPath').textContent=SEC_TITLE[sec];
   $('#sectionPath').hidden=title===SEC_TITLE[sec] || v==='home';
   renderSubs();markSubs();renderAction();

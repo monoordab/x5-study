@@ -103,7 +103,7 @@
     .fam-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .fam-members{display:grid;gap:8px}
     .fam-wallet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-    .fam-result-toggle{display:flex;gap:8px;flex-wrap:wrap}.fam-result-toggle button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+    .fam-result-toggle{display:flex;gap:8px;flex-wrap:wrap}.fam-result-toggle button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
     .fam-result-list{display:grid;gap:10px}.fam-result-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(100px,3fr) auto;gap:12px;align-items:center;width:100%;text-align:start;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:inherit;padding:12px;cursor:pointer}
     .fam-result-row[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}.fam-result-row:hover{border-color:var(--accent)}
     .fam-result-bar{height:13px;border-radius:999px;background:var(--raised);overflow:hidden}.fam-result-bar i{display:block;height:100%;border-radius:inherit;background:var(--accent);transition:width .25s ease}

@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-13. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v39.
+Last updated: 2026-12-13. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v40.
 
 ## The owner and how to work with him
 
@@ -222,3 +222,4 @@ Rules that bite:
 - 2026-12-13 Sensitive family actions require a separate confirmation password. The superadmin changes it under Tools > Settings; only a salted PBKDF2 hash is stored in D1. Group creation/deletion, member removal, role changes and ownership transfer verify the password server-side. Migration `0019`. Visual refresh adds page transitions, responsive card feedback, and a star celebration for earned family stars; cache v36.
 - 2026-12-13 Mobile layout fix: removed header backdrop filter that made the fixed add button position relative to the header; the button now anchors above the bottom navigation. Family-space cards become full-width horizontal rows on small screens; More tiles are more compact. Cache v38. On the family-space list, the inline create form is the sole create action; the detail screen keeps its add-member button.
 - 2026-12-13 Focus forest: replaced the tiny round crown that looked like a mushroom with a layered evergreen; the timer starts at a readable size and still grows as focus time passes. Cache v39.
+- 2026-12-13 Fernly-style shell: light gray workspace canvas, white rounded sidebar and cards, green hero metrics, clear page headings, rounded controls and floating mobile navigation. Applied to the existing planner and family views; real data, API and permissions remain in use. Cache v40.
