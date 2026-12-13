@@ -173,7 +173,7 @@
         <button class="btn" type="submit">اعمل مساحة العيلة</button></div>
       </form>
       <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
-    setAction('مساحة عائلية جديدة', () => { const i = view.querySelector('input[name=name]'); i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus({ preventScroll: true }); });
+    setAction(null);
   }
 
   function renderDetail() {

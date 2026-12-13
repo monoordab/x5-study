@@ -495,7 +495,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 }
 /* A more tactile interface across the planner and family workspace */
 body{background:radial-gradient(circle at 88% 1%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 35%),var(--bg)}
-.wrap>header{box-shadow:0 12px 36px color-mix(in srgb,var(--accent) 9%,transparent);backdrop-filter:blur(12px)}
+.wrap>header{box-shadow:0 12px 36px color-mix(in srgb,var(--accent) 9%,transparent)}
 .view:not([hidden]){animation:screen-enter .34s cubic-bezier(.2,.8,.2,1) both}
 .sub:not([hidden]){animation:screen-enter .28s cubic-bezier(.2,.8,.2,1) both}
 @keyframes screen-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
@@ -510,6 +510,15 @@ body{background:radial-gradient(circle at 88% 1%,color-mix(in srgb,var(--accent)
 #view-home .daybar:after{content:'✦';position:absolute;inset-inline-end:6%;top:-24px;font-size:7rem;line-height:1;color:#ffffff17;pointer-events:none}
 .field:focus-visible,.btn:focus-visible,.mini:focus-visible,.tab:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,white);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.view:not([hidden]),.sub:not([hidden]),.tab[aria-selected=true] svg{animation:none}.card,.stat,.tile,.fam-week-day,.fam-course-card,.btn,.mini,.fab,.tab,.subtab{transition:none}}
+@media(max-width:600px){
+  .wrap{gap:18px}
+  .wrap>header{min-height:82px}
+  #view-more .tiles{gap:10px}
+  #view-more .tile{min-height:112px;padding:14px}
+  #view-groups .tiles{grid-template-columns:1fr}
+  #view-groups .tile{min-height:88px;flex-direction:row;align-items:center;justify-content:flex-start;gap:16px}
+  #view-groups .tile>span:last-child{display:grid;gap:3px}
+}
 </style>
 
 <div class="wrap">

@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-13. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v36.
+Last updated: 2026-12-13. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v38.
 
 ## The owner and how to work with him
 
@@ -220,3 +220,4 @@ Rules that bite:
 - 2026-12-12 Family course catalog: default English and Islamic foundations programs, individual member requests, manager in-app request notice and approval, per-member enrollment, ordered lessons, and manager-provided HTTPS video links. Separate interactive family results chart switches between stars and on-time prayer rate, with selectable member detail. Migration `0017`; `src/family.ts`, `public/family.js`; cache v33.
 - 2026-12-12 Progress sharing: regular family members always share a limited progress summary; the server enforces the rule. Managers can opt in or out for their own summary. Education profile and detailed daily logs each have separate opt-in controls. Migration `0018`; `src/family.ts`, `public/family.js`; cache v34. Local family checks: 97 passed.
 - 2026-12-13 Sensitive family actions require a separate confirmation password. The superadmin changes it under Tools > Settings; only a salted PBKDF2 hash is stored in D1. Group creation/deletion, member removal, role changes and ownership transfer verify the password server-side. Migration `0019`. Visual refresh adds page transitions, responsive card feedback, and a star celebration for earned family stars; cache v36.
+- 2026-12-13 Mobile layout fix: removed header backdrop filter that made the fixed add button position relative to the header; the button now anchors above the bottom navigation. Family-space cards become full-width horizontal rows on small screens; More tiles are more compact. Cache v38. On the family-space list, the inline create form is the sole create action; the detail screen keeps its add-member button.
