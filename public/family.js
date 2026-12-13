@@ -19,6 +19,27 @@
     toast.innerHTML = '<span class="fam-star-icon" aria-hidden="true">⭐</span><span><b>مبروك! كسبت نجمة</b><small>استمر، إنجازك عم يكبر</small></span>';
     document.body.append(toast); setTimeout(() => toast.remove(), 3500);
   }
+  function notice(message) {
+    document.querySelector('.fam-inline-notice')?.remove();
+    const item = document.createElement('div'); item.className = 'fam-inline-notice'; item.setAttribute('role', 'alert');
+    const icon = document.createElement('span'); icon.textContent = '!'; icon.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span'); label.textContent = message;
+    item.append(icon, label); document.body.append(item);
+    setTimeout(() => item.remove(), 4500);
+  }
+  function confirmAction(message) {
+    return new Promise(resolve => {
+      const dialog = document.createElement('dialog'); dialog.className = 'sheet fam-confirm-dialog';
+      const form = document.createElement('form'); form.method = 'dialog';
+      const title = document.createElement('h2'); title.textContent = 'تأكيد الحذف';
+      const description = document.createElement('p'); description.className = 'muted'; description.textContent = message;
+      const actions = document.createElement('div'); actions.className = 'fc-row';
+      actions.innerHTML = '<button class="btn" value="delete">احذف</button><button class="btn ghost" value="cancel">إلغاء</button>';
+      form.append(title, description, actions); dialog.append(form); document.body.append(dialog);
+      dialog.addEventListener('close', () => { const approved = dialog.returnValue === 'delete'; dialog.remove(); resolve(approved); }, { once: true });
+      dialog.showModal();
+    });
+  }
 
   const style = document.createElement('style');
   const foldState = new Map();
@@ -29,6 +50,11 @@
     .fam-person{border-radius:18px!important;align-content:start}
     .fam-star-celebration{position:fixed;z-index:90;top:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;min-width:min(330px,90vw);padding:14px 20px;border:1px solid #e6c46c;border-radius:20px;background:#fff9e8;color:#403011;box-shadow:0 20px 55px #44320e35;animation:star-arrive .45s cubic-bezier(.16,1,.3,1) both}
     .fam-star-celebration small{display:block;color:#705b2a}.fam-star-icon{font-size:2.2rem;animation:star-spark .8s ease-out both}
+    .fam-inline-notice{position:fixed;z-index:91;inset:auto 16px 24px auto;max-width:min(400px,calc(100vw - 32px));display:flex;align-items:center;gap:12px;padding:14px 18px;border:1px solid #e8b6a4;border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 16px 40px #49302425;animation:family-panel-enter .24s ease both}
+    .fam-inline-notice>span:first-child{width:26px;height:26px;display:grid;place-items:center;flex:none;border-radius:50%;background:#c64f35;color:white;font-weight:800}
+    .fam-confirm-dialog{border:1px solid var(--line);border-radius:20px;padding:24px;max-width:min(420px,calc(100vw - 32px));background:var(--surface);color:var(--ink);box-shadow:0 24px 70px #112c2540}
+    .fam-confirm-dialog::backdrop{background:#102e2573;backdrop-filter:blur(4px)}
+    .fam-confirm-dialog form{display:grid;gap:14px}.fam-confirm-dialog h2{margin:0}.fam-confirm-dialog p{margin:0}
     #g-family [data-reward-panel]:not([hidden]){animation:family-panel-enter .3s cubic-bezier(.2,.8,.2,1) both}
     @keyframes family-panel-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
     @keyframes star-arrive{from{opacity:0;transform:translate(-50%,-24px) scale(.8)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
@@ -427,8 +453,8 @@
 
   document.addEventListener('submit', async e => {
     if(e.target.matches('[data-course-create]')){e.preventDefault();const form=e.target,err=form.querySelector('[data-course-error]'),body=Object.fromEntries(new FormData(form));const r=await A.api('POST',`groups/${gid}/family/courses`,body);if(!r.ok){err.textContent=r.data.message||'ما انضاف الكورس.';return}await load();return}
-    if(e.target.matches('[data-course-lesson-add]')){e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form)),r=await A.api('POST',`groups/${gid}/family/courses/${form.dataset.courseId}/lessons`,body);if(!r.ok){alert(r.data.message||'ما انضاف الدرس.');return}await load();return}
-    if(e.target.matches('[data-course-lesson-save]')){e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form)),r=await A.api('PATCH',`groups/${gid}/family/courses/${form.dataset.courseId}/lessons/${form.dataset.lessonId}`,body);if(!r.ok){alert(r.data.message||'ما انحفظ رابط الدرس.');return}await load();return}
+    if(e.target.matches('[data-course-lesson-add]')){e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form)),r=await A.api('POST',`groups/${gid}/family/courses/${form.dataset.courseId}/lessons`,body);if(!r.ok){notice(r.data.message||'ما انضاف الدرس.');return}await load();return}
+    if(e.target.matches('[data-course-lesson-save]')){e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form)),r=await A.api('PATCH',`groups/${gid}/family/courses/${form.dataset.courseId}/lessons/${form.dataset.lessonId}`,body);if(!r.ok){notice(r.data.message||'ما انحفظ رابط الدرس.');return}await load();return}
     if (e.target.matches('[data-prayer-schedule-form]')) {
       e.preventDefault(); const form=e.target,err=form.querySelector('[data-prayer-schedule-error]'),week=[];
       const start=form.elements.start.value;
@@ -502,13 +528,13 @@
       const sel = e.target; sel.disabled = true;
       const previousBalance = rewards?.balance;
       const r = await A.api('PUT', `groups/${gid}/family/tasks/${sel.dataset.taskStatus}/status?today=${sel.dataset.date}`, { status: sel.value });
-      if (!r.ok) alert(r.data.message || 'ما تغيّرت حالة المهمة.');
+      if (!r.ok) notice(r.data.message || 'ما تغيّرت حالة المهمة.');
       await load(); if (r.ok && previousBalance != null && rewards?.balance > previousBalance) celebrateStar(); return;
     }
     if (e.target.matches('[data-step-toggle]')) {
       const input = e.target; input.disabled = true;
       const r = await A.api('PUT', `groups/${gid}/family/tasks/${input.dataset.stepToggle}/steps/${input.dataset.stepId}/status`, { status: input.checked ? 'done' : 'open' });
-      if (!r.ok) alert(r.data.message || 'ما تغيّرت حالة الخطوة.');
+      if (!r.ok) notice(r.data.message || 'ما تغيّرت حالة الخطوة.');
       await load(); return;
     }
   });
@@ -519,11 +545,11 @@
     const metric=e.target.closest('[data-result-metric]');if(metric){resultsMetric=metric.dataset.resultMetric;selectedResult='';render();return}
     const resultMember=e.target.closest('[data-result-member]');if(resultMember){selectedResult=selectedResult===resultMember.dataset.resultMember?'':resultMember.dataset.resultMember;render();return}
     const rewardWeek=e.target.closest('[data-reward-week]');if(rewardWeek){const step=Number(rewardWeek.dataset.rewardWeek);rewardWeekOffset=step===0?0:rewardWeekOffset+step;await load();return}
-    const prayer=e.target.closest('[data-prayer-log]');if(prayer){prayer.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/prayers`,{prayer:prayer.dataset.prayerLog});if(!r.ok){alert(r.data.message||'ما تسجلت الصلاة.');prayer.disabled=false;return}await load();if(r.data.earned)celebrateStar();return}
-    const reward=e.target.closest('[data-reward-item]');if(reward){reward.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/requests`,{item_id:reward.dataset.rewardItem});if(!r.ok){alert(r.data.message||'ما انبعت الطلب.');reward.disabled=false;return}await load();return}
-    const resolve=e.target.closest('[data-reward-resolve]');if(resolve){resolve.disabled=true;const r=await A.api('PATCH',`groups/${gid}/family/rewards/requests/${resolve.dataset.requestId}`,{status:resolve.dataset.rewardResolve});if(!r.ok){alert(r.data.message||'ما تحدّث الطلب.');resolve.disabled=false;return}await load();return}
-    const courseRequest=e.target.closest('[data-course-request]');if(courseRequest){courseRequest.disabled=true;const r=await A.api('POST',`groups/${gid}/family/courses/${courseRequest.dataset.courseRequest}/requests`,{});if(!r.ok){alert(r.data.message||'ما انبعت طلب الكورس.');courseRequest.disabled=false;return}await load();rewardMode='courses';render();return}
-    const courseResolve=e.target.closest('[data-course-resolve]');if(courseResolve){courseResolve.disabled=true;const r=await A.api('PATCH',`groups/${gid}/family/courses/requests/${courseResolve.dataset.courseRequestId}`,{status:courseResolve.dataset.courseResolve});if(!r.ok){alert(r.data.message||'ما تحدّث الطلب.');courseResolve.disabled=false;return}await load();rewardMode='courses';render();return}
+    const prayer=e.target.closest('[data-prayer-log]');if(prayer){prayer.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/prayers`,{prayer:prayer.dataset.prayerLog});if(!r.ok){notice(r.data.message||'ما تسجلت الصلاة.');prayer.disabled=false;return}await load();if(r.data.earned)celebrateStar();return}
+    const reward=e.target.closest('[data-reward-item]');if(reward){reward.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/requests`,{item_id:reward.dataset.rewardItem});if(!r.ok){notice(r.data.message||'ما انبعت الطلب.');reward.disabled=false;return}await load();return}
+    const resolve=e.target.closest('[data-reward-resolve]');if(resolve){resolve.disabled=true;const r=await A.api('PATCH',`groups/${gid}/family/rewards/requests/${resolve.dataset.requestId}`,{status:resolve.dataset.rewardResolve});if(!r.ok){notice(r.data.message||'ما تحدّث الطلب.');resolve.disabled=false;return}await load();return}
+    const courseRequest=e.target.closest('[data-course-request]');if(courseRequest){courseRequest.disabled=true;const r=await A.api('POST',`groups/${gid}/family/courses/${courseRequest.dataset.courseRequest}/requests`,{});if(!r.ok){notice(r.data.message||'ما انبعت طلب الكورس.');courseRequest.disabled=false;return}await load();rewardMode='courses';render();return}
+    const courseResolve=e.target.closest('[data-course-resolve]');if(courseResolve){courseResolve.disabled=true;const r=await A.api('PATCH',`groups/${gid}/family/courses/requests/${courseResolve.dataset.courseRequestId}`,{status:courseResolve.dataset.courseResolve});if(!r.ok){notice(r.data.message||'ما تحدّث الطلب.');courseResolve.disabled=false;return}await load();rewardMode='courses';render();return}
     const saveReminder = e.target.closest('[data-reminder-save]');
     if (saveReminder) {
       const form = saveReminder.closest('[data-reminder-form]'), err = form.querySelector('[data-reminder-error]');
@@ -556,32 +582,32 @@
       const status = toggle.dataset.status === 'done' ? 'open' : 'done';
       const previousBalance = rewards?.balance;
       const r = await A.api('PUT', `groups/${gid}/family/tasks/${toggle.dataset.taskToggle}/status?today=${toggle.dataset.date || today()}`, { status });
-      if (!r.ok) { toggle.disabled = false; return alert(r.data.message || 'ما تغيّرت حالة المهمة.'); }
+      if (!r.ok) { toggle.disabled = false; return notice(r.data.message || 'ما تغيّرت حالة المهمة.'); }
       await load(); if (status === 'done' && previousBalance != null && rewards?.balance > previousBalance) celebrateStar(); return;
     }
     const taskDelete = e.target.closest('[data-task-delete]');
     if (taskDelete) {
-      if (!confirm('تحذف هالمهمة من برنامج العيلة؟')) return;
+      if (!(await confirmAction('تحذف هالمهمة من برنامج العيلة؟'))) return;
       taskDelete.disabled = true;
       const r = await A.api('DELETE', `groups/${gid}/family/tasks/${taskDelete.dataset.taskDelete}`);
-      if (!r.ok) { taskDelete.disabled = false; return alert(r.data.message || 'ما انحذفت المهمة.'); }
+      if (!r.ok) { taskDelete.disabled = false; return notice(r.data.message || 'ما انحذفت المهمة.'); }
       if (editingTask?.id === taskDelete.dataset.taskDelete) editingTask = null;
       await load(); return;
     }
     const dailyDelete = e.target.closest('[data-daily-delete]');
     if (dailyDelete) {
-      if (!confirm('تحذف تسجيل الدراسة؟')) return;
+      if (!(await confirmAction('تحذف تسجيل الدراسة؟'))) return;
       dailyDelete.disabled = true;
       const r = await A.api('DELETE', `groups/${gid}/family/daily/${dailyDelete.dataset.dailyDelete}`);
-      if (!r.ok) { dailyDelete.disabled = false; return alert(r.data.message || 'ما انحذف التسجيل.'); }
+      if (!r.ok) { dailyDelete.disabled = false; return notice(r.data.message || 'ما انحذف التسجيل.'); }
       daily = daily.filter(x => x.id !== dailyDelete.dataset.dailyDelete); render();
       return;
     }
     const button = e.target.closest('[data-material-delete]'); if (!button) return;
-    if (!confirm('تحذف اسم هالمادة من مساحة العيلة؟')) return;
+    if (!(await confirmAction('تحذف اسم هالمادة من مساحة العيلة؟'))) return;
     button.disabled = true;
     const r = await A.api('DELETE', `groups/${gid}/family/materials/${button.dataset.materialDelete}`);
-    if (!r.ok) { button.disabled = false; return alert(r.data.message || 'ما انحذف الاسم.'); }
+    if (!r.ok) { button.disabled = false; return notice(r.data.message || 'ما انحذف الاسم.'); }
     materials = materials.filter(m => m.id !== button.dataset.materialDelete); render();
   });
 
