@@ -493,6 +493,23 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 #g-family nav.fam-jumps{grid-template-columns:repeat(2,minmax(0,1fr))}
 .wrap>header{gap:8px;padding:12px}.wrap>header .brand{flex:1}
 }
+/* A more tactile interface across the planner and family workspace */
+body{background:radial-gradient(circle at 88% 1%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 35%),var(--bg)}
+.wrap>header{box-shadow:0 12px 36px color-mix(in srgb,var(--accent) 9%,transparent);backdrop-filter:blur(12px)}
+.view:not([hidden]){animation:screen-enter .34s cubic-bezier(.2,.8,.2,1) both}
+.sub:not([hidden]){animation:screen-enter .28s cubic-bezier(.2,.8,.2,1) both}
+@keyframes screen-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.card,.stat,.tile,.fam-week-day,.fam-course-card{box-shadow:0 12px 32px color-mix(in srgb,var(--accent) 7%,transparent);transition:transform .23s ease,box-shadow .23s ease,border-color .23s ease}
+.tile:hover,.card:hover,.fam-course-card:hover{transform:translateY(-3px);box-shadow:0 20px 46px color-mix(in srgb,var(--accent) 13%,transparent);border-color:color-mix(in srgb,var(--accent) 28%,var(--line))}
+.btn,.mini,.fab,.tab,.subtab,#g-family nav.fam-jumps button{transition:transform .2s ease,background .2s ease,box-shadow .2s ease,color .2s ease}
+.btn:hover,.mini:hover,.fab:hover{transform:translateY(-2px);box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 20%,transparent)}
+.btn:active,.mini:active,.fab:active{transform:scale(.97)}
+.tab[aria-selected=true] svg{animation:nav-pop .34s ease both}
+@keyframes nav-pop{50%{transform:scale(1.2) rotate(-5deg)}}
+#view-home .daybar{background:linear-gradient(125deg,#183a31,#315f4d 62%,#53845f);position:relative;overflow:hidden;box-shadow:0 20px 50px #234d4030}
+#view-home .daybar:after{content:'✦';position:absolute;inset-inline-end:6%;top:-24px;font-size:7rem;line-height:1;color:#ffffff17;pointer-events:none}
+.field:focus-visible,.btn:focus-visible,.mini:focus-visible,.tab:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,white);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.view:not([hidden]),.sub:not([hidden]),.tab[aria-selected=true] svg{animation:none}.card,.stat,.tile,.fam-week-day,.fam-course-card,.btn,.mini,.fab,.tab,.subtab{transition:none}}
 </style>
 
 <div class="wrap">

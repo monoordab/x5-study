@@ -5,6 +5,36 @@
 (function () {
   const A = window.X5Account;
   if (!A) return;
+  const settingsHost = document.querySelector('[data-subpanel="tools:settings"]');
+  if (settingsHost) {
+    const box = document.createElement('details');
+    box.className = 'fold'; box.hidden = true;
+    box.innerHTML = `<summary><h3>كلمة تأكيد العمليات</h3></summary><div class="foldbody card"><p class="muted">بتُطلب عند إنشاء أو حذف مساحة، حذف فرد، تغيير صلاحياته، أو تسليم الإدارة.</p><form style="display:grid;gap:12px;max-width:420px" autocomplete="off"><label data-current-wrap>الكلمة الحالية<input class="field" name="current" type="password" autocomplete="current-password"></label><label>الكلمة الجديدة<input class="field" name="next" type="password" minlength="8" maxlength="200" autocomplete="new-password" required></label><button class="btn" type="submit">احفظ كلمة التأكيد</button><span class="muted" role="status" data-result></span></form></div>`;
+    settingsHost.prepend(box);
+    let configured = false;
+    async function refreshSecuritySettings() {
+      box.hidden = A.me.role !== 'superadmin';
+      if (box.hidden) return;
+      const result = await A.api('GET', 'admin/action-password');
+      if (!result.ok) return;
+      configured = !!result.data.configured;
+      box.querySelector('[data-current-wrap]').hidden = !configured;
+      box.querySelector('[name=current]').required = configured;
+      box.querySelector('[data-result]').textContent = configured ? 'كلمة التأكيد مفعّلة.' : 'عيّن كلمة التأكيد للبدء.';
+    }
+    window.addEventListener('x5-account', refreshSecuritySettings);
+    refreshSecuritySettings();
+    box.querySelector('form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button'); button.disabled = true;
+      try {
+        const result = await A.api('POST', 'admin/action-password', { current: form.elements.current.value, next: form.elements.next.value });
+        box.querySelector('[data-result]').textContent = result.ok ? 'انحفظت كلمة التأكيد.' : (result.data.message || 'ما انحفظت، حاول مرة ثانية.');
+        if (result.ok) { form.reset(); configured = true; box.querySelector('[data-current-wrap]').hidden = false; form.elements.current.required = true; }
+      } finally { button.disabled = false; }
+    });
+  }
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROLE = { owner: 'المالك', admin: 'مشرف', member: 'عضو' };
@@ -48,6 +78,17 @@
   window.addEventListener('x5-view', e => { if (e.detail === 'groups') render(); });
   // the page's main button on this screen
   const setAction = (label, run) => window.X5Nav.action('groups', label ? { label, run } : null);
+  const askActionPassword = () => new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'sheet g-confirm';
+    dialog.innerHTML = `<form method="dialog" style="display:grid;gap:14px"><div class="grip"></div><h2>تأكيد التعديل</h2><p class="muted">اكتب كلمة تأكيد العمليات لإكمال التعديل.</p><input class="field" type="password" name="password" autocomplete="off" required aria-label="كلمة تأكيد العمليات"><div class="fc-row"><button class="btn" value="confirm">تأكيد</button><button class="btn ghost" value="cancel" type="submit" formnovalidate>إلغاء</button></div></form>`;
+    document.body.append(dialog);
+    dialog.addEventListener('close', () => {
+      const value = dialog.returnValue === 'confirm' ? dialog.querySelector('[name=password]').value : '';
+      dialog.remove(); resolve(value || null);
+    }, { once: true });
+    dialog.showModal(); dialog.querySelector('[name=password]').focus();
+  });
 
   // ---------- state ----------
   let groups = null, current = null, detail = null, invites = [], auditLog = null, msg = '', armed = '', joinCode = null, joinInfo = null;
@@ -223,17 +264,23 @@
       try { await navigator.clipboard.writeText(url); b.textContent = 'انتسخ ✓'; } catch { prompt('انسخ الرابط', url); }
       return;
     }
-    if (k === 'role') return act(async () => { const r = await A.api('POST', `groups/${current}/members/${b.dataset.uid}/role`, { role: b.dataset.role }); if (r.ok) await loadDetail(current); return r; });
+    if (k === 'role') {
+      const password = await askActionPassword(); if (!password) return;
+      return act(async () => { const r = await A.api('POST', `groups/${current}/members/${b.dataset.uid}/role`, { role: b.dataset.role, confirmation_password: password }); if (r.ok) await loadDetail(current); return r; });
+    }
     if (k === 'arm') {
       const key = b.dataset.key;
       if (armed !== key) { armed = key; renderDetail(); setTimeout(() => { if (armed === key) { armed = ''; if (current) renderDetail(); } }, 4000); return; }
       armed = '';
       const [what, id] = key.split(':');
-      if (what === 'remove') return act(async () => { const r = await A.api('DELETE', `groups/${current}/members/${id}`); if (r.ok) await loadDetail(current); return r; });
-      if (what === 'transfer') return act(async () => { const r = await A.api('POST', `groups/${current}/transfer`, { user_id: id }); if (r.ok) await loadDetail(current); return r; });
+      if (what === 'remove' || what === 'transfer' || what === 'delete') {
+        const password = await askActionPassword(); if (!password) return;
+        if (what === 'remove') return act(async () => { const r = await A.api('DELETE', `groups/${current}/members/${id}`, { confirmation_password: password }); if (r.ok) await loadDetail(current); return r; });
+        if (what === 'transfer') return act(async () => { const r = await A.api('POST', `groups/${current}/transfer`, { user_id: id, confirmation_password: password }); if (r.ok) await loadDetail(current); return r; });
+        return act(async () => { const r = await A.api('DELETE', `groups/${current}`, { confirmation_password: password }); if (r.ok) { current = null; detail = null; groups = null; } return r; });
+      }
       if (what === 'revoke') return act(async () => { const r = await A.api('DELETE', `invites/${id}`); if (r.ok) await loadDetail(current); return r; });
       if (what === 'leave') return act(async () => { const r = await A.api('DELETE', `groups/${current}/members/${detail.me}`); if (r.ok) { current = null; detail = null; groups = null; } return r; });
-      if (what === 'delete') return act(async () => { const r = await A.api('DELETE', `groups/${current}`); if (r.ok) { current = null; detail = null; groups = null; } return r; });
     }
   });
 
@@ -241,7 +288,10 @@
     e.preventDefault();
     const f = e.target, k = f.dataset.gform, v = Object.fromEntries(new FormData(f));
     const sub = f.querySelector('[type=submit]'); if (sub) sub.disabled = true;
-    if (k === 'create') await act(async () => { const r = await A.api('POST', 'groups', { name: v.name }); if (r.ok) { current = r.data.id; detail = null; groups = null; } return r; });
+    if (k === 'create') {
+      const password = await askActionPassword(); if (!password) { if (sub) sub.disabled = false; return; }
+      await act(async () => { const r = await A.api('POST', 'groups', { name: v.name, confirmation_password: password }); if (r.ok) { current = r.data.id; detail = null; groups = null; } return r; });
+    }
     if (k === 'rename') await act(async () => { const r = await A.api('PATCH', `groups/${current}`, { name: v.name }); if (r.ok) await loadDetail(current); return r; });
     if (k === 'invite') await act(async () => { const r = await A.api('POST', `groups/${current}/invites`, { days: Number(v.days), label: v.label || '' }); if (r.ok) await loadDetail(current); return r; });
   });

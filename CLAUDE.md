@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-12. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v34.
+Last updated: 2026-12-13. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v36.
 
 ## The owner and how to work with him
 
@@ -219,3 +219,4 @@ Rules that bite:
 - 2026-12-12 Family rewards: individual star ledger (5 earned stars/day cap across study, tasks/routines and on-time prayers), 10 new Syrian pounds per star, manager-configured Friday-to-Thursday prayer times with 30-minute Fajr and 25-minute defaults for other prayers, shop gifts/cash/credit and manager-approved requests, plus a separate family comparison/results screen. Migration `0016`; `src/family.ts`, `public/family.js`; cache v32. Verify new accounts start with their own zero balance and appear on the family comparison board.
 - 2026-12-12 Family course catalog: default English and Islamic foundations programs, individual member requests, manager in-app request notice and approval, per-member enrollment, ordered lessons, and manager-provided HTTPS video links. Separate interactive family results chart switches between stars and on-time prayer rate, with selectable member detail. Migration `0017`; `src/family.ts`, `public/family.js`; cache v33.
 - 2026-12-12 Progress sharing: regular family members always share a limited progress summary; the server enforces the rule. Managers can opt in or out for their own summary. Education profile and detailed daily logs each have separate opt-in controls. Migration `0018`; `src/family.ts`, `public/family.js`; cache v34. Local family checks: 97 passed.
+- 2026-12-13 Sensitive family actions require a separate confirmation password. The superadmin changes it under Tools > Settings; only a salted PBKDF2 hash is stored in D1. Group creation/deletion, member removal, role changes and ownership transfer verify the password server-side. Migration `0019`. Visual refresh adds page transitions, responsive card feedback, and a star celebration for earned family stars; cache v36.

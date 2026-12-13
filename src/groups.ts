@@ -3,6 +3,7 @@
  * The permission table lives in can(); docs/permissions.md describes it for people.
  */
 import { Env, User, json, fail, readJson, cleanName, randomCode } from './http';
+import { verifyActionPassword } from './action-security';
 
 export type GroupRole = 'owner' | 'admin' | 'member';
 type Action =
@@ -58,7 +59,8 @@ async function listMine(env: Env, me: User) {
 }
 
 async function create(req: Request, env: Env, me: User) {
-  const body = await readJson<{ name?: string }>(req);
+  const body = await readJson<{ name?: string; confirmation_password?: string }>(req);
+  if (!(await verifyActionPassword(env, body?.confirmation_password))) return fail(403, 'confirmation_required', 'كلمة تأكيد العمليات غير صحيحة.');
   const name = cleanName(body?.name);
   if (!name) return fail(400, 'bad_name', 'اسم المجموعة لازم يكون بين حرف و 40 حرف.');
   const owned = await env.DB.prepare("SELECT COUNT(*) AS n FROM group_members WHERE user_id = ? AND role = 'owner'")
@@ -97,10 +99,12 @@ async function rename(req: Request, env: Env, me: User, gid: string) {
   return json({ ok: true });
 }
 
-async function remove(env: Env, me: User, gid: string) {
+async function remove(req: Request, env: Env, me: User, gid: string) {
   const role = await myRole(env, gid, me.id);
   if (!role) return notFound();
   if (!can(role, 'delete_group')) return forbidden();
+  const body = await readJson<{ confirmation_password?: string }>(req);
+  if (!(await verifyActionPassword(env, body?.confirmation_password))) return fail(403, 'confirmation_required', 'كلمة تأكيد العمليات غير صحيحة.');
   await log(env, me.id, gid, 'delete_group');
   await env.DB.prepare('DELETE FROM groups WHERE id = ?').bind(gid).run();
   return json({ ok: true });
@@ -176,7 +180,9 @@ async function setRole(req: Request, env: Env, me: User, gid: string, uid: strin
   const role = await myRole(env, gid, me.id);
   if (!role) return notFound();
   if (!can(role, 'set_role')) return forbidden();
-  const next = (await readJson<{ role?: string }>(req))?.role;
+  const body = await readJson<{ role?: string; confirmation_password?: string }>(req);
+  if (!(await verifyActionPassword(env, body?.confirmation_password))) return fail(403, 'confirmation_required', 'كلمة تأكيد العمليات غير صحيحة.');
+  const next = body?.role;
   if (next !== 'admin' && next !== 'member') return fail(400, 'bad_role', 'الدور لازم يكون مشرف أو عضو.');
   if (uid === me.id) return fail(400, 'self', 'ما فيك تغيّر دورك. سلّم الملكية إذا بدك.');
   const target = await myRole(env, gid, uid);
@@ -191,7 +197,9 @@ async function transfer(req: Request, env: Env, me: User, gid: string) {
   const role = await myRole(env, gid, me.id);
   if (!role) return notFound();
   if (!can(role, 'transfer')) return forbidden();
-  const uid = String((await readJson<{ user_id?: string }>(req))?.user_id || '');
+  const body = await readJson<{ user_id?: string; confirmation_password?: string }>(req);
+  if (!(await verifyActionPassword(env, body?.confirmation_password))) return fail(403, 'confirmation_required', 'كلمة تأكيد العمليات غير صحيحة.');
+  const uid = String(body?.user_id || '');
   if (!uid || uid === me.id) return fail(400, 'bad_target', 'اختار عضو تاني.');
   if (!(await myRole(env, gid, uid))) return fail(404, 'not_member', 'هالشخص مو عضو بالمجموعة.');
   await env.DB.batch([
@@ -202,19 +210,23 @@ async function transfer(req: Request, env: Env, me: User, gid: string) {
   return json({ ok: true });
 }
 
-async function removeMember(env: Env, me: User, gid: string, uid: string) {
+async function removeMember(req: Request, env: Env, me: User, gid: string, uid: string) {
   const role = await myRole(env, gid, me.id);
   if (!role) return notFound();
   const target = await myRole(env, gid, uid);
   if (!target) return fail(404, 'not_member', 'هالشخص مو عضو بالمجموعة.');
   if (uid === me.id) {
     if (role === 'owner') return fail(409, 'owner_must_transfer', 'سلّم الملكية لحدا تاني أو احذف المجموعة قبل ما تطلع.');
+    const body = await readJson<{ confirmation_password?: string }>(req);
+    if (!(await verifyActionPassword(env, body?.confirmation_password))) return fail(403, 'confirmation_required', 'كلمة تأكيد العمليات غير صحيحة.');
     await env.DB.prepare('DELETE FROM group_members WHERE group_id = ? AND user_id = ?').bind(gid, uid).run();
     await log(env, me.id, gid, 'leave', uid);
     return json({ ok: true });
   }
   const allowed = target === 'member' ? can(role, 'remove_member') : target === 'admin' ? can(role, 'remove_admin') : false;
   if (!allowed) return forbidden();
+  const body = await readJson<{ confirmation_password?: string }>(req);
+  if (!(await verifyActionPassword(env, body?.confirmation_password))) return fail(403, 'confirmation_required', 'كلمة تأكيد العمليات غير صحيحة.');
   await env.DB.prepare('DELETE FROM group_members WHERE group_id = ? AND user_id = ?').bind(gid, uid).run();
   await log(env, me.id, gid, 'remove', uid, target);
   return json({ ok: true });
@@ -241,13 +253,13 @@ const routes: [string, RegExp, (req: Request, env: Env, me: User, m: RegExpMatch
   ['POST', /^\/api\/groups$/, (r, e, me) => create(r, e, me)],
   ['GET', new RegExp(`^/api/groups/${ID}$`), (r, e, me, m) => getOne(e, me, m[1])],
   ['PATCH', new RegExp(`^/api/groups/${ID}$`), (r, e, me, m) => rename(r, e, me, m[1])],
-  ['DELETE', new RegExp(`^/api/groups/${ID}$`), (r, e, me, m) => remove(e, me, m[1])],
+  ['DELETE', new RegExp(`^/api/groups/${ID}$`), (r, e, me, m) => remove(r, e, me, m[1])],
   ['POST', new RegExp(`^/api/groups/${ID}/invites$`), (r, e, me, m) => createInvite(r, e, me, m[1])],
   ['GET', new RegExp(`^/api/groups/${ID}/invites$`), (r, e, me, m) => listInvites(e, me, m[1])],
   ['GET', new RegExp(`^/api/groups/${ID}/audit$`), (r, e, me, m) => audit(e, me, m[1])],
   ['POST', new RegExp(`^/api/groups/${ID}/transfer$`), (r, e, me, m) => transfer(r, e, me, m[1])],
   ['POST', new RegExp(`^/api/groups/${ID}/members/${ID}/role$`), (r, e, me, m) => setRole(r, e, me, m[1], m[2])],
-  ['DELETE', new RegExp(`^/api/groups/${ID}/members/${ID}$`), (r, e, me, m) => removeMember(e, me, m[1], m[2])],
+  ['DELETE', new RegExp(`^/api/groups/${ID}/members/${ID}$`), (r, e, me, m) => removeMember(r, e, me, m[1], m[2])],
   ['GET', new RegExp(`^/api/invites/${CODE}$`), (r, e, me, m) => previewInvite(e, me, m[1])],
   ['DELETE', new RegExp(`^/api/invites/${CODE}$`), (r, e, me, m) => revokeInvite(e, me, m[1])],
   ['POST', new RegExp(`^/api/invites/${CODE}/join$`), (r, e, me, m) => join(e, me, m[1])],

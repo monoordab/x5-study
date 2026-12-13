@@ -17,13 +17,14 @@
  *   - repeated failed sign-ins are slowed down per IP and per email
  */
 
-import { Env, User, json, fail, COLORS, cleanName } from './http';
+import { Env, User, json, fail, readJson, COLORS, cleanName } from './http';
 import { groupsRoute, prepareAccountDeletion } from './groups';
 import { outingsRoute } from './outings';
 import { boardRoute } from './board';
 import { khatmaRoute } from './khatma';
 import { sharesRoute } from './shares';
 import { familyRoute, familySelfRoute } from './family';
+import { actionPasswordConfigured, setActionPassword, verifyActionPassword } from './action-security';
 
 const COOKIE = 'x5_session';
 const SESSION_DAYS = 60;
@@ -376,6 +377,18 @@ export default {
       if (familySelf) return familySelf;
       if (url.pathname.startsWith('/api/admin/')) {
         if (user.role !== 'superadmin') return fail(403, 'forbidden', 'ما عندك صلاحية لهالشي.');
+        if (route === 'GET /api/admin/action-password') return json({ configured: await actionPasswordConfigured(env) });
+        if (route === 'POST /api/admin/action-password') {
+          const body = await readJson<{ current?: unknown; next?: unknown }>(req, 2048);
+          const next = typeof body?.next === 'string' ? body.next : '';
+          if (next.length < 8 || next.length > 200) return fail(400, 'weak_password', 'كلمة التأكيد لازم تكون 8 أحرف على الأقل.');
+          if (await actionPasswordConfigured(env) && !(await verifyActionPassword(env, body?.current)))
+            return fail(403, 'wrong_confirmation', 'كلمة التأكيد الحالية غير صحيحة.');
+          await setActionPassword(env, next);
+          await env.DB.prepare('INSERT INTO audit (at, actor_id, group_id, action, target_id) VALUES (?, ?, NULL, ?, NULL)')
+            .bind(Date.now(), user.id, 'action_password_changed').run();
+          return json({ ok: true });
+        }
         if (route === 'GET /api/admin/users') return await adminUsers(env);
         if (route === 'POST /api/admin/users/create') return await adminCreateUser(req, env, user);
         const m = url.pathname.match(ADMIN_USER);

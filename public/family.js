@@ -13,6 +13,12 @@
   const size = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} ك.ب` : `${(n / 1024 / 1024).toFixed(1)} م.ب`;
   const weekdays = [['0', 'أحد'], ['1', 'إثنين'], ['2', 'ثلاثاء'], ['3', 'أربعاء'], ['4', 'خميس'], ['5', 'جمعة'], ['6', 'سبت']];
   let gid = '', data = null, materials = [], tasks = [], daily = [], weekly = null, weeklyReport = null, rewards = null, coursesData = null, rewardMode = 'overview', resultsMetric = 'stars', selectedResult = '', canManage = false, busy = false, editingTask = null, alertsAt = 0, alertsBusy = false, weekOffset = 0, rewardWeekOffset = 0, weekMember = '', weekSubject = '', reminder = { enabled: true, time: '18:00' }, reminderBusy = false;
+  function celebrateStar() {
+    const old = document.querySelector('.fam-star-celebration'); if (old) old.remove();
+    const toast = document.createElement('div'); toast.className = 'fam-star-celebration'; toast.setAttribute('role', 'status');
+    toast.innerHTML = '<span class="fam-star-icon" aria-hidden="true">⭐</span><span><b>مبروك! كسبت نجمة</b><small>استمر، إنجازك عم يكبر</small></span>';
+    document.body.append(toast); setTimeout(() => toast.remove(), 3500);
+  }
 
   const style = document.createElement('style');
   const foldState = new Map();
@@ -21,6 +27,13 @@
     .fam-people-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
     .fam-people-grid .fam-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
     .fam-person{border-radius:18px!important;align-content:start}
+    .fam-star-celebration{position:fixed;z-index:90;top:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;min-width:min(330px,90vw);padding:14px 20px;border:1px solid #e6c46c;border-radius:20px;background:#fff9e8;color:#403011;box-shadow:0 20px 55px #44320e35;animation:star-arrive .45s cubic-bezier(.16,1,.3,1) both}
+    .fam-star-celebration small{display:block;color:#705b2a}.fam-star-icon{font-size:2.2rem;animation:star-spark .8s ease-out both}
+    #g-family [data-reward-panel]:not([hidden]){animation:family-panel-enter .3s cubic-bezier(.2,.8,.2,1) both}
+    @keyframes family-panel-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes star-arrive{from{opacity:0;transform:translate(-50%,-24px) scale(.8)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+    @keyframes star-spark{from{transform:rotate(-30deg) scale(.4)}60%{transform:rotate(15deg) scale(1.25)}to{transform:rotate(0) scale(1)}}
+    @media(prefers-reduced-motion:reduce){.fam-star-celebration,.fam-star-icon,#g-family [data-reward-panel]:not([hidden]){animation:none}}
     .fam-person .g-av{border-radius:14px}
     .fam-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
     .fam-overview div{padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:17px}
@@ -456,7 +469,8 @@
       button.disabled = true; err.textContent = 'عم يسجل التقدّم…';
       const r = await A.api('POST', `groups/${gid}/family/daily?today=${today()}`, body);
       if (!r.ok) { err.textContent = r.data.message || 'ما انحفظ التسجيل.'; button.disabled = false; return; }
-      await load(); return;
+      const previousBalance = rewards?.balance;
+      await load(); if (previousBalance != null && rewards?.balance > previousBalance) celebrateStar(); return;
     }
     if (e.target.matches('[data-material-form]')) {
       e.preventDefault();
@@ -486,9 +500,10 @@
     if (e.target.matches('[data-week-subject]')) { weekSubject = e.target.value; render(); return; }
     if (e.target.matches('[data-task-status]')) {
       const sel = e.target; sel.disabled = true;
+      const previousBalance = rewards?.balance;
       const r = await A.api('PUT', `groups/${gid}/family/tasks/${sel.dataset.taskStatus}/status?today=${sel.dataset.date}`, { status: sel.value });
       if (!r.ok) alert(r.data.message || 'ما تغيّرت حالة المهمة.');
-      await load(); return;
+      await load(); if (r.ok && previousBalance != null && rewards?.balance > previousBalance) celebrateStar(); return;
     }
     if (e.target.matches('[data-step-toggle]')) {
       const input = e.target; input.disabled = true;
@@ -504,7 +519,7 @@
     const metric=e.target.closest('[data-result-metric]');if(metric){resultsMetric=metric.dataset.resultMetric;selectedResult='';render();return}
     const resultMember=e.target.closest('[data-result-member]');if(resultMember){selectedResult=selectedResult===resultMember.dataset.resultMember?'':resultMember.dataset.resultMember;render();return}
     const rewardWeek=e.target.closest('[data-reward-week]');if(rewardWeek){const step=Number(rewardWeek.dataset.rewardWeek);rewardWeekOffset=step===0?0:rewardWeekOffset+step;await load();return}
-    const prayer=e.target.closest('[data-prayer-log]');if(prayer){prayer.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/prayers`,{prayer:prayer.dataset.prayerLog});if(!r.ok){alert(r.data.message||'ما تسجلت الصلاة.');prayer.disabled=false;return}await load();return}
+    const prayer=e.target.closest('[data-prayer-log]');if(prayer){prayer.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/prayers`,{prayer:prayer.dataset.prayerLog});if(!r.ok){alert(r.data.message||'ما تسجلت الصلاة.');prayer.disabled=false;return}await load();if(r.data.earned)celebrateStar();return}
     const reward=e.target.closest('[data-reward-item]');if(reward){reward.disabled=true;const r=await A.api('POST',`groups/${gid}/family/rewards/requests`,{item_id:reward.dataset.rewardItem});if(!r.ok){alert(r.data.message||'ما انبعت الطلب.');reward.disabled=false;return}await load();return}
     const resolve=e.target.closest('[data-reward-resolve]');if(resolve){resolve.disabled=true;const r=await A.api('PATCH',`groups/${gid}/family/rewards/requests/${resolve.dataset.requestId}`,{status:resolve.dataset.rewardResolve});if(!r.ok){alert(r.data.message||'ما تحدّث الطلب.');resolve.disabled=false;return}await load();return}
     const courseRequest=e.target.closest('[data-course-request]');if(courseRequest){courseRequest.disabled=true;const r=await A.api('POST',`groups/${gid}/family/courses/${courseRequest.dataset.courseRequest}/requests`,{});if(!r.ok){alert(r.data.message||'ما انبعت طلب الكورس.');courseRequest.disabled=false;return}await load();rewardMode='courses';render();return}
@@ -539,9 +554,10 @@
     if (toggle) {
       toggle.disabled = true;
       const status = toggle.dataset.status === 'done' ? 'open' : 'done';
+      const previousBalance = rewards?.balance;
       const r = await A.api('PUT', `groups/${gid}/family/tasks/${toggle.dataset.taskToggle}/status?today=${toggle.dataset.date || today()}`, { status });
       if (!r.ok) { toggle.disabled = false; return alert(r.data.message || 'ما تغيّرت حالة المهمة.'); }
-      await load(); return;
+      await load(); if (status === 'done' && previousBalance != null && rewards?.balance > previousBalance) celebrateStar(); return;
     }
     const taskDelete = e.target.closest('[data-task-delete]');
     if (taskDelete) {

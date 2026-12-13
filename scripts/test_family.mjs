@@ -45,6 +45,7 @@ function expect(label, got, want) {
 }
 
 const owner = client('family-owner'), student = client('family-student'), sibling = client('family-sibling'), outsider = client('family-outsider');
+sql('DELETE FROM security_settings WHERE id = 1');
 const ownerId = crypto.randomUUID(), salt = randomBytes(16), hash = pbkdf2Sync(pw, salt, 100000, 32, 'sha256').toString('base64');
 sql(`INSERT INTO users (id,email,pass_hash,pass_salt,pass_iter,created_at,display_name,color,role,plan,disabled,approved,last_active_at) VALUES ('${ownerId}','${ownerEmail}','${hash}','${salt.toString('base64')}',100000,${Date.now()},'Family Test Owner','#8C96FF','superadmin','basic',0,1,NULL)`);
 owner.id = ownerId;
@@ -55,7 +56,11 @@ for (const c of [student, sibling, outsider]) {
   expect('family member login', (await c.call('POST', 'login', { email: createdUser.data.email, password: pw })).status, 200);
 }
 
-const created = await owner.call('POST', 'groups', { name: 'Family test' });
+expect('action password starts unset locally', (await owner.call('GET', 'admin/action-password')).data.configured, false);
+expect('superadmin sets action password', (await owner.call('POST', 'admin/action-password', { next: pw })).status, 200);
+expect('group creation requires confirmation', (await owner.call('POST', 'groups', { name: 'Blocked' })).status, 403);
+expect('wrong confirmation is rejected', (await owner.call('POST', 'groups', { name: 'Blocked', confirmation_password: 'wrong-password' })).status, 403);
+const created = await owner.call('POST', 'groups', { name: 'Family test', confirmation_password: pw });
 expect('create family space', created.status, 201);
 const gid = created.data.id;
 const inv = await owner.call('POST', `groups/${gid}/invites`, { label: 'student', days: 7 });
@@ -63,6 +68,10 @@ expect('create single-use invite', inv.status, 201);
 expect('student joins space', (await student.call('POST', `invites/${inv.data.code}/join`)).status, 201);
 const siblingInvite = await owner.call('POST', `groups/${gid}/invites`, { label: 'sibling', days: 7 });
 expect('sibling joins space', (await sibling.call('POST', `invites/${siblingInvite.data.code}/join`)).status, 201);
+expect('member removal requires confirmation', (await owner.call('DELETE', `groups/${gid}/members/${sibling.id}`)).status, 403);
+expect('role change requires confirmation', (await owner.call('POST', `groups/${gid}/members/${sibling.id}/role`, { role: 'admin' })).status, 403);
+expect('role change accepts confirmation', (await owner.call('POST', `groups/${gid}/members/${sibling.id}/role`, { role: 'admin', confirmation_password: pw })).status, 200);
+expect('role can be restored with confirmation', (await owner.call('POST', `groups/${gid}/members/${sibling.id}/role`, { role: 'member', confirmation_password: pw })).status, 200);
 
 let r = await owner.call('GET', `groups/${gid}/family`);
 expect('new profile is private by default', r.data.members.find(m => m.id === student.id).profile, null);
