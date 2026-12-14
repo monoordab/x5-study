@@ -200,8 +200,9 @@
   .x5dlg .sync-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--soft);color:var(--accent-ink);font-size:.76rem;font-weight:700}
   .x5dlg .sync-badge::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
   .x5dlg .account-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-  .x5dlg .account-action{min-height:52px;display:flex;align-items:center;justify-content:center;gap:9px;padding:9px 12px;border:1px solid var(--line);border-radius:15px;background:var(--raised);color:var(--ink);font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s}
+  .x5dlg .account-action{min-height:52px;display:flex;align-items:center;justify-content:center;gap:9px;padding:9px 12px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(180deg,var(--surface),var(--raised));color:var(--ink);font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;box-shadow:inset 0 1px 0 #ffffff60,0 3px 0 color-mix(in srgb,var(--ink) 12%,var(--line)),0 10px 16px -12px var(--ink);transition:transform .16s,box-shadow .16s,border-color .16s}
   .x5dlg .account-action svg{width:19px;height:19px;flex:none}.x5dlg .account-action:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 8px 20px #173a271c}
+  .x5dlg .account-action:active{transform:translateY(2px);box-shadow:inset 0 2px 6px #0000001b,0 1px 0 var(--line)}
   .x5dlg .account-action.sync-action{background:var(--soft);border-color:color-mix(in srgb,var(--accent) 25%,var(--line));color:var(--accent-ink)}
   .x5dlg .account-action.logout-action{background:var(--surface);border-color:color-mix(in srgb,var(--warn) 42%,var(--line));color:var(--warn)}
   .x5dlg .account-action.delete-action{background:var(--surface);color:var(--muted)}
@@ -211,6 +212,8 @@
   .x5dlg .account-form .x5sw{margin-top:7px;gap:11px}
   .x5dlg .account-form .x5sw span{width:33px;height:33px}
   .x5dlg .account-form .lnk,.x5dlg .auth-form .lnk{align-self:center;min-height:40px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--accent-ink);font-weight:700}
+  .x5dlg .password-entry{display:flex;align-items:center;position:relative}.x5dlg .password-entry .field{padding-inline-end:50px}.x5dlg .password-eye{position:absolute;inset-inline-end:4px;width:42px;height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--accent-ink);box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 13%,transparent)}.x5dlg .password-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}.x5dlg .password-eye:active{transform:translateY(2px);box-shadow:none}
+  .x5dlg .account-sessions{display:grid;gap:7px}.x5dlg .account-session{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--raised)}.x5dlg .account-session span{display:grid;gap:2px}.x5dlg .account-session small{font-size:.77rem;color:var(--muted)}.x5dlg .account-session button{flex:none;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:.78rem;font-weight:700;color:var(--accent-ink);box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 12%,transparent)}.x5dlg .account-session button:active{transform:translateY(2px);box-shadow:none}
   .x5dlg .row2 .lnk{min-height:40px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:var(--raised);font-weight:700}
   .x5dlg .btn.danger{background:#a64737;color:white;box-shadow:0 10px 24px -15px #8c2f25}
   @media(max-width:420px){.x5dlg .auth-head{padding:26px 20px 22px}.x5dlg .auth-fields{padding:22px 20px}.x5dlg .account-form{padding:20px}.x5dlg .account-actions{grid-template-columns:1fr}.x5dlg .account-action{min-height:48px}}
@@ -262,6 +265,17 @@
   }
 
   let afterLogin = null; // set by groups.js (e.g. join an invite once signed in)
+  const eyeIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const passwordEntry=(name,autocomplete,required=true)=>`<span class="password-entry"><input class="field" name="${name}" type="password" autocomplete="${autocomplete}" ${required?'required':''} dir="ltr"><button type="button" class="password-eye" data-eye aria-label="أظهر كلمة المرور" aria-pressed="false">${eyeIcon}</button></span>`;
+  const deviceName=ua=>{const system=/Android/i.test(ua)?'أندرويد':/iPhone|iPad/i.test(ua)?'آيفون / آيباد':/Windows/i.test(ua)?'ويندوز':/Macintosh/i.test(ua)?'ماك':/Linux/i.test(ua)?'لينكس':'جهاز سابق';const browser=/Edg\//i.test(ua)?'Edge':/Firefox\//i.test(ua)?'Firefox':/Chrome\//i.test(ua)?'Chrome':/Safari\//i.test(ua)?'Safari':'';return browser?`${system} · ${browser}`:system};
+  async function loadMySessions(){
+    const box=dlg.querySelector('#mySessions');if(!box)return;
+    try {const r=await api('GET','me/sessions');if(!box.isConnected)return;
+      if(!r.ok){box.textContent=r.data.message||'ما قدرنا نعرض الجلسات.';return}
+      const sessions=r.data.sessions||[];
+      box.innerHTML=sessions.length?sessions.map(s=>`<div class="account-session"><span><b>${esc(deviceName(s.user_agent))}${s.current?' · هاد الجهاز':''}</b><small>آخر استخدام: ${new Date(s.last_seen_at||s.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></span>${s.current?'':`<button type="button" data-revoke-session="${esc(s.id)}">أنهِ الجلسة</button>`}</div>`).join(''):'<p class="muted">ما في جلسات مفتوحة.</p>';
+    }catch{if(box.isConnected)box.textContent='ما قدرنا نعرض الجلسات.'}
+  }
   function closeDialog() { if (authRequired) return; if (dlg.open) dlg.close(); render(); }
 
   function openDialog(view, note) {
@@ -272,7 +286,7 @@
         <div class="auth-head"><span class="auth-mark" aria-hidden="true">X5</span><h2>أهلاً برجعتك</h2><p>سجّل دخولك وكمّل برنامجك مع العيلة</p></div>
         <div class="auth-fields">${noteHtml}
         <label>اسم المستخدم أو الإيميل<input class="field" name="identifier" type="text" autocomplete="username" required dir="ltr"></label>
-        <label>كلمة المرور<input class="field" name="password" type="password" autocomplete="current-password" minlength="8" required dir="ltr"></label>
+        <label>كلمة المرور${passwordEntry('password','current-password')}</label>
         <span class="err" data-err></span>
         <button class="btn" type="submit">دخول إلى X5 <span aria-hidden="true">←</span></button>
         <div class="auth-note"><strong>حساب جديد؟</strong><span>مشرف العيلة بينشئ حسابك وبيعطيك كلمة المرور. تقدمك اليومي المفصل ما بيظهر له إلا إذا شاركته من ملفك الدراسي.</span></div>
@@ -290,12 +304,13 @@
           <div class="account-actions"><button class="account-action sync-action" type="button" data-act="sync">${actionIcon('sync')}<span>زامن هلق</span></button><button class="account-action" type="button" data-xgo="password">${actionIcon('key')}<span>غيّر كلمة المرور</span></button></div>
           <button class="account-action logout-action" type="button" data-act="logout">${actionIcon('logout')}<span>تسجيل خروج</span></button>
         </div>
+        <div class="account-section"><div class="account-section-title">الجلسات النشطة</div><div class="account-sessions" id="mySessions"><p class="muted">عم نحمّل الجلسات…</p></div></div>
       </form>`;
     } else if (view === 'password') {
       dlg.innerHTML = `<form data-form="password" novalidate>
         <h2>غيّر كلمة المرور</h2>
-        <label>كلمة المرور الحالية<input class="field" name="current" type="password" autocomplete="current-password" required dir="ltr"></label>
-        <label>الجديدة (8 أحرف على الأقل)<input class="field" name="next" type="password" autocomplete="new-password" minlength="8" required dir="ltr"></label>
+        <label>كلمة المرور الحالية${passwordEntry('current','current-password')}</label>
+        <label>الجديدة (8 أحرف على الأقل)${passwordEntry('next','new-password')}</label>
         <span class="err" data-err></span>
         <button class="btn" type="submit">احفظ</button>
         <p class="muted">بعد التغيير، باقي أجهزتك بتطلع من الحساب.</p>
@@ -318,12 +333,15 @@
     }
     dlg.classList.toggle('auth-gate', authRequired);
     if (!dlg.open) dlg.showModal();
+    if(view==='account')loadMySessions();
     const f = dlg.querySelector('input:not([type=radio])'); if (f) f.focus();
     bar.hidden = true;
   }
 
   dlg.addEventListener('click', async e => {
     const t = e.target.closest('button'); if (!t) return;
+    if(t.dataset.eye!==undefined){const input=t.parentElement.querySelector('input');const shown=input.type==='password';input.type=shown?'text':'password';t.setAttribute('aria-pressed',String(shown));t.setAttribute('aria-label',shown?'أخفِ كلمة المرور':'أظهر كلمة المرور');return}
+    if(t.dataset.revokeSession){t.disabled=true;const r=await api('DELETE','me/sessions',{id:t.dataset.revokeSession});if(!r.ok){t.disabled=false;t.textContent=r.data.message||'ما زبط';return}loadMySessions();return}
     if ('close' in t.dataset) return closeDialog();
     if (t.dataset.xgo) return openDialog(t.dataset.xgo);
     if (t.dataset.pick) return resolveConflict(t.dataset.pick);

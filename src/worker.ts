@@ -80,11 +80,11 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
 // ---------- sessions ----------
 
-async function startSession(env: Env, userId: string): Promise<string> {
+async function startSession(req: Request, env: Env, userId: string): Promise<string> {
   const token = b64(crypto.getRandomValues(new Uint8Array(32)));
   const now = Date.now();
-  await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-    .bind(await sha256(token), userId, now, now + SESSION_DAYS * 864e5).run();
+  await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, user_agent, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(await sha256(token), userId, now, now + SESSION_DAYS * 864e5, (req.headers.get('user-agent') || '').slice(0, 240), now).run();
   return token;
 }
 
@@ -93,9 +93,9 @@ async function currentUser(req: Request, env: Env): Promise<User | null> {
   if (!token) return null;
   const tokenHash = await sha256(token);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.email, u.username, u.display_name, u.color, u.role, u.plan, u.disabled, u.approved, u.last_active_at, s.expires_at
+    `SELECT u.id, u.email, u.username, u.display_name, u.color, u.role, u.plan, u.disabled, u.approved, u.last_active_at, s.expires_at, s.last_seen_at
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`
-  ).bind(tokenHash).first<{ id: string; email: string; username: string | null; display_name: string; color: string; role: string; plan: string; disabled: number; approved: number; last_active_at: number | null; expires_at: number }>();
+  ).bind(tokenHash).first<{ id: string; email: string; username: string | null; display_name: string; color: string; role: string; plan: string; disabled: number; approved: number; last_active_at: number | null; expires_at: number; last_seen_at: number | null }>();
   if (!row || row.disabled) return null;
   if (row.expires_at < Date.now()) {
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
@@ -103,6 +103,8 @@ async function currentUser(req: Request, env: Env): Promise<User | null> {
   }
   if (!row.last_active_at || Date.now() - row.last_active_at >= 5 * 60_000)
     await env.DB.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').bind(Date.now(), row.id).run();
+  if (!row.last_seen_at || Date.now() - row.last_seen_at >= 5 * 60_000)
+    await env.DB.prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?').bind(Date.now(), tokenHash).run();
   return { id: row.id, email: row.email, username: row.username, name: row.display_name, color: row.color,
     role: row.role === 'superadmin' ? 'superadmin' : 'user', plan: row.plan,
     approved: !!row.approved || row.role === 'superadmin', tokenHash };
@@ -159,7 +161,7 @@ async function login(req: Request, env: Env): Promise<Response> {
   await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(`id:${identifier}`).run();
   await env.DB.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').bind(Date.now(), user.id).run();
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(user.id, Date.now()).run();
-  const token = await startSession(env, user.id);
+  const token = await startSession(req, env, user.id);
   return json({ id: user.id, email: user.email, username: user.username }, 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
 }
 
@@ -184,6 +186,24 @@ async function changePassword(req: Request, env: Env, user: User): Promise<Respo
       .bind(await hashPassword(next, salt, PBKDF2_ITER), b64(salt), PBKDF2_ITER, user.id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').bind(user.id, user.tokenHash),
   ]);
+  return json({ ok: true });
+}
+
+async function listSessions(env: Env, userId: string, currentHash: string): Promise<Response> {
+  const { results } = await env.DB.prepare(`SELECT token_hash AS id, created_at, expires_at, last_seen_at, user_agent
+    FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY COALESCE(last_seen_at,created_at) DESC`)
+    .bind(userId, Date.now()).all();
+  return json({ sessions: results.map(s => ({ ...s, current: s.id === currentHash })) });
+}
+
+async function revokeSession(req: Request, env: Env, userId: string, currentHash: string): Promise<Response> {
+  const body = await readJson<{ id?: unknown }>(req, 512);
+  const id = body?.id;
+  if (typeof id !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(id))
+    return fail(400, 'bad_session', 'الجلسة غير صالحة.');
+  if (id === currentHash) return fail(400, 'current_session', 'لتطلع من هالجهاز استخدم تسجيل خروج.');
+  const result = await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash = ?').bind(userId, id).run();
+  if (!result.meta.changes) return fail(404, 'not_found', 'الجلسة انتهت أو مو موجودة.');
   return json({ ok: true });
 }
 
@@ -317,7 +337,7 @@ async function adminUserDetail(env: Env, me: User, uid: string): Promise<Respons
   const account = await env.DB.prepare('SELECT id, username, email, display_name AS name, role, disabled, approved, created_at, last_active_at FROM users WHERE id = ?')
     .bind(uid).first();
   if (!account) return fail(404, 'not_found', 'الحساب مو موجود.');
-  const [memberships, requests, daily, courses, stars] = await Promise.all([
+  const [memberships, requests, daily, courses, stars, sessions] = await Promise.all([
     env.DB.prepare(`SELECT g.id AS group_id,g.name AS group_name,m.role,
       (SELECT role FROM group_members own WHERE own.group_id=g.id AND own.user_id=?) AS my_role
       FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.user_id=? ORDER BY g.name`).bind(me.id,uid).all(),
@@ -337,9 +357,11 @@ async function adminUserDetail(env: Env, me: User, uid: string): Promise<Respons
     env.DB.prepare(`SELECT g.name AS group_name,COALESCE(SUM(l.delta),0) AS balance FROM family_star_ledger l
       JOIN groups g ON g.id=l.group_id JOIN group_members manager ON manager.group_id=l.group_id AND manager.user_id=? AND manager.role IN ('owner','admin')
       WHERE l.user_id=? GROUP BY l.group_id ORDER BY g.name`).bind(me.id,uid).all(),
+    env.DB.prepare(`SELECT token_hash AS id, created_at, expires_at, last_seen_at, user_agent FROM sessions
+      WHERE user_id=? AND expires_at>? ORDER BY COALESCE(last_seen_at,created_at) DESC`).bind(uid,Date.now()).all(),
   ]);
   return json({ account, memberships: memberships.results, rewardRequests: requests.results, dailyEntries: daily.results,
-    courseRequests: courses.results, stars: stars.results });
+    courseRequests: courses.results, stars: stars.results, sessions: sessions.results.map(s=>({...s,current:s.id===me.tokenHash})) });
 }
 
 async function adminDeleteUser(req: Request, env: Env, me: User, uid: string): Promise<Response> {
@@ -397,10 +419,10 @@ async function adminReject(env: Env, me: User, uid: string): Promise<Response> {
   return json({ ok: true });
 }
 
-const ADMIN_USER = /^\/api\/admin\/users\/([0-9a-f-]{36})(?:\/(disable|approve|reject|password))?$/;
+const ADMIN_USER = /^\/api\/admin\/users\/([0-9a-f-]{36})(?:\/(disable|approve|reject|password|sessions))?$/;
 
 /** What an account waiting for approval may still do. */
-const PENDING_ALLOWED = new Set(['GET /api/me', 'PATCH /api/me', 'POST /api/password']);
+const PENDING_ALLOWED = new Set(['GET /api/me', 'PATCH /api/me', 'GET /api/me/sessions', 'DELETE /api/me/sessions', 'POST /api/password']);
 
 // ---------- router ----------
 
@@ -427,6 +449,8 @@ export default {
         return fail(403, 'pending_approval', 'حسابك بانتظار موافقة صاحب التطبيق.');
       if (route === 'GET /api/me') return json(profile(user));
       if (route === 'PATCH /api/me') return await updateMe(req, env, user);
+      if (route === 'GET /api/me/sessions') return await listSessions(env,user.id,user.tokenHash);
+      if (route === 'DELETE /api/me/sessions') return await revokeSession(req,env,user.id,user.tokenHash);
       if (route === 'DELETE /api/me') return fail(403,'admin_only','حذف الحسابات حصراً من صفحة المستخدمين عند صاحب التطبيق.');
       const familySelf = await familySelfRoute(req, env, user, url);
       if (familySelf) return familySelf;
@@ -449,6 +473,7 @@ export default {
         const m = url.pathname.match(ADMIN_USER);
         if (m && req.method === 'GET' && !m[2]) return await adminUserDetail(env,user,m[1]);
         if (m && req.method === 'DELETE' && !m[2]) return await adminDeleteUser(req,env,user,m[1]);
+        if (m && m[2] === 'sessions' && req.method === 'DELETE') return await revokeSession(req,env,m[1],user.tokenHash);
         if (m && req.method === 'POST') {
           if (m[2] === 'disable') return await adminDisable(req, env, user, m[1]);
           if (m[2] === 'approve') return await adminApprove(env, user, m[1]);

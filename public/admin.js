@@ -46,7 +46,8 @@
     if (age < 24 * 60 * 60_000) return 'نشط اليوم';
     return `آخر نشاط: ${fmt(u.last_active_at)}`;
   };
-  const resetForm = u => u.role === 'superadmin' ? '' : `<details class="adm-reset"><summary class="mini">ضبط كلمة السر</summary><form data-reset="${u.id}" style="display:grid;gap:6px;min-width:190px"><label>كلمة مرور جديدة<input class="field" type="password" name="password" minlength="8" autocomplete="new-password" required></label><button class="mini" type="submit">احفظ</button><small class="muted" data-reset-msg></small></form></details>`;
+  const eye = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const resetForm = u => u.role === 'superadmin' ? '' : `<details class="adm-reset"><summary class="mini">ضبط كلمة السر</summary><form data-reset="${u.id}" style="display:grid;gap:8px;min-width:190px"><label>كلمة مرور جديدة<span class="adm-pass"><input class="field" type="password" name="password" minlength="8" autocomplete="new-password" required><button type="button" class="adm-eye" data-eye aria-label="أظهر كلمة المرور" aria-pressed="false">${eye}</button></span></label><button class="mini" type="submit">احفظ كلمة المرور</button><small class="muted" data-reset-msg></small></form></details>`;
 
   async function openUser(id) {
     selected = id; detail = null; msg = ''; render();
@@ -57,15 +58,21 @@
     render();
   }
   const statusLabel = s => ({pending:'بانتظار الموافقة',approved:'مقبول',denied:'مرفوض'})[s] || s;
+  const sessionDevice = ua => {
+    const system=/Android/i.test(ua)?'أندرويد':/iPhone|iPad/i.test(ua)?'آيفون / آيباد':/Windows/i.test(ua)?'ويندوز':/Macintosh/i.test(ua)?'ماك':/Linux/i.test(ua)?'لينكس':'جهاز سابق';
+    const browser=/Edg\//i.test(ua)?'Edge':/Firefox\//i.test(ua)?'Firefox':/Chrome\//i.test(ua)?'Chrome':/Safari\//i.test(ua)?'Safari':'';
+    return browser ? `${system} · ${browser}` : system;
+  };
   function renderDetail() {
     if (!detail) { view.innerHTML = `<button class="mini" data-a="back">→ المستخدمين</button><p class="muted">${esc(msg || 'عم يحمّل ملف المستخدم…')}</p>`; return; }
-    const u = detail.account, memberships = detail.memberships || [], rewards = detail.rewardRequests || [], daily = detail.dailyEntries || [], courses = detail.courseRequests || [], stars = detail.stars || [];
+    const u = detail.account, memberships = detail.memberships || [], rewards = detail.rewardRequests || [], daily = detail.dailyEntries || [], courses = detail.courseRequests || [], stars = detail.stars || [], sessions = detail.sessions || [];
     const stats=users?.find(x=>x.id===u.id)?.metrics;
     view.innerHTML = `<style>
       #view-admin .adm-profile{padding:18px;border-radius:22px}#view-admin .adm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin:16px 0}
       #view-admin .adm-panel{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface)}#view-admin .adm-panel h3{margin:0 0 10px}
       #view-admin .adm-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:.87rem}#view-admin .adm-line small{color:var(--muted);display:block}
       #view-admin .adm-control{border-top:1px solid var(--line);padding-top:16px}#view-admin .adm-delete{margin-top:16px;color:var(--warn)}#view-admin .adm-delete summary{cursor:pointer;font-weight:700}#view-admin .adm-delete form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+      #view-admin .adm-pass{display:flex;align-items:center;position:relative}#view-admin .adm-pass input{padding-inline-end:48px}#view-admin .adm-eye{position:absolute;inset-inline-end:4px;width:40px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--raised);color:var(--accent-ink);box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 12%,transparent)}#view-admin .adm-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}#view-admin .adm-eye:active{transform:translateY(2px);box-shadow:none}
     </style><section class="card adm-profile"><button class="mini" data-a="back">→ المستخدمين</button><h2>${esc(u.name)}</h2><p dir="ltr" style="text-align:right">${esc(u.username || u.email)}</p><p class="muted">${activity(u)} · الحساب من ${fmt(u.created_at)}</p>${stats?`<div class="adm-grid"><div class="adm-panel">آخر 7 أيام: قرآن ${stats.quranPages} صفحة · نشاط ${stats.activeDays} أيام · أذكار صباح ${stats.morningDays} ومساء ${stats.eveningDays}</div></div>`:''}
     <div class="adm-grid">
       <div class="adm-panel"><h3>مساحات العيلة والصلاحيات</h3>${memberships.length ? memberships.map(m=>`<div class="adm-line"><span><b>${esc(m.group_name)}</b><small>${({owner:'مالك',admin:'مشرف',member:'عضو'})[m.role]}</small></span>${m.my_role==='owner' && m.role!=='owner' ? `<details><summary class="mini">${m.role==='admin'?'نزّله عضو':'ارفعه مشرف'}</summary><form data-role-form="${esc(m.group_id)}" data-next-role="${m.role==='admin'?'member':'admin'}"><label>كلمة تأكيد العمليات<input class="field" name="confirmation_password" type="password" required autocomplete="off"></label><button class="mini" type="submit">أكّد التغيير</button></form></details>` : ''}</div>`).join('') : '<p class="muted">لسّا مو عضو بمساحة.</p>'}</div>
@@ -73,6 +80,7 @@
       <div class="adm-panel"><h3>طلبات المتجر</h3>${rewards.length ? rewards.map(x=>`<div class="adm-line"><span><b>${esc(x.title)}</b><small>${esc(x.group_name)} · ${fmt(x.created_at)}</small></span><span>${statusLabel(x.status)} · ${x.stars} ★</span></div>`).join('') : '<p class="muted">ما في طلبات متجر.</p>'}</div>
       <div class="adm-panel"><h3>طلبات الكورسات</h3>${courses.length ? courses.map(x=>`<div class="adm-line"><span><b>${esc(x.title)}</b><small>${esc(x.group_name)} · ${fmt(x.created_at)}</small></span><span>${statusLabel(x.status)}</span></div>`).join('') : '<p class="muted">ما في طلبات كورسات.</p>'}</div>
       <div class="adm-panel"><h3>السجل الدراسي المشارك</h3>${daily.length ? daily.map(x=>`<div class="adm-line"><span><b>${esc(x.subject||x.activity)}</b><small>${esc(x.group_name)} · ${esc(x.study_date)}</small></span><span>${Number(x.minutes)||0} دقيقة</span></div>`).join('') : '<p class="muted">ما في سجل يومي مشارك معك.</p>'}</div>
+      <div class="adm-panel"><h3>الجلسات النشطة · ${sessions.length}</h3><p class="muted">كل جهاز مسجّل دخول إله جلسة. النشاط يتحدث كل كم دقيقة.</p>${sessions.length ? sessions.map(s=>`<div class="adm-line"><span><b>${esc(sessionDevice(s.user_agent))}${s.current?' · هاد الجهاز':''}</b><small>آخر استخدام: ${fmt(s.last_seen_at||s.created_at)} · دخل: ${fmt(s.created_at)}</small></span>${s.current?'':`<button class="mini" data-a="revoke-session" data-id="${esc(s.id)}">أنهِ الجلسة</button>`}</div>`).join('') : '<p class="muted">ما في جلسات مفتوحة.</p>'}</div>
     </div>${u.role==='superadmin' ? '' : `<div class="adm-control"><h3>إدارة الحساب</h3>${resetForm(u)}<button class="mini" data-a="disable" data-id="${u.id}" data-off="${u.disabled?0:1}">${u.disabled?'فعّل الحساب':'وقّف الحساب'}</button><details class="adm-delete"><summary>حذف الحساب نهائياً</summary><p>رح تنحذف بياناته وطلباته وسجله. إذا بيملك مساحة فيها أعضاء لازم ينقل ملكيتها أولاً.</p><form data-delete="${u.id}" data-name="${esc(u.username||u.name)}"><label>اكتب ${esc(u.username||u.name)} للتأكيد<input class="field" name="typed" required></label><label>كلمة تأكيد العمليات<input class="field" name="confirmation_password" type="password" required></label><button class="mini g-danger" type="submit">احذف الحساب نهائياً</button></form></details></div>`}<p class="muted" role="status" data-detail-msg>${esc(msg)}</p></section>`;
   }
 
@@ -83,13 +91,13 @@
     const waiting = users.filter(u => !u.approved), active = users.filter(u => u.approved);
     const row = (u, acts) => `<div class="g-row">${av(u)}<div class="b"><span class="n">${esc(u.name || '—')}${u.role === 'superadmin' ? ' <span class="g-role owner">صاحب التطبيق</span>' : ''}${u.disabled ? ' <span class="g-role member">موقّف</span>' : ''}</span><span class="s" dir="ltr" style="text-align:right">${esc(u.username || u.email)}</span><span class="s">${activity(u)}</span><span class="s">إنشاء الحساب: ${fmt(u.created_at)}</span></div><div class="g-acts">${acts}</div>${u.role === 'superadmin' ? '' : `<div class="s" style="grid-column:1/-1;line-height:1.6">آخر 7 أيام: قرآن ${u.metrics.quranPages}/${u.metrics.quranGoal * 7} صفحة · أذكار الصباح ${u.metrics.morningDays}/7 · المساء ${u.metrics.eveningDays}/7 · نشاط ${u.metrics.activeDays}/7 أيام</div>`}</div>`;
     view.innerHTML = `
-      <style>#view-admin .adm-user-open{display:flex;align-items:center;gap:12px;text-align:right;width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);cursor:pointer}#view-admin .adm-user-open:hover{background:var(--soft)}#view-admin .adm-user-open .b{flex:1}</style>
+      <style>#view-admin .adm-user-open{display:flex;align-items:center;gap:12px;text-align:right;width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,var(--surface),var(--raised));color:var(--ink);cursor:pointer;box-shadow:inset 0 1px 0 #ffffff60,0 3px 0 var(--line),0 10px 18px -14px var(--ink)}#view-admin .adm-user-open:hover{transform:translateY(-2px);border-color:var(--accent)}#view-admin .adm-user-open:active{transform:translateY(2px);box-shadow:inset 0 2px 6px #0000001a,0 1px 0 var(--line)}#view-admin .adm-user-open .b{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;text-align:right}#view-admin .adm-user-open .b b,#view-admin .adm-user-open .b small{display:block;max-width:100%;overflow-wrap:anywhere;line-height:1.35;text-align:right}#view-admin .adm-pass{display:flex;align-items:center;position:relative}#view-admin .adm-pass input{padding-inline-end:48px}#view-admin .adm-eye{position:absolute;inset-inline-end:4px;width:40px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--raised);color:var(--accent-ink)}#view-admin .adm-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}</style>
       <div class="sec">
         <div class="sec-head"><h2>أضف فرد للعيلة</h2></div>
         <form data-create class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;padding:14px">
           <label>اسم الفرد<input class="field" name="name" maxlength="40" required></label>
           <label>اسم المستخدم للدخول<input class="field" name="username" type="text" inputmode="latin" autocomplete="off" pattern="[A-Za-z][A-Za-z0-9_]{2,23}" minlength="3" maxlength="24" placeholder="مثلاً: sara_2026" required dir="ltr"></label>
-          <label>كلمة المرور الأولية<input class="field" name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+          <label>كلمة المرور الأولية<span class="adm-pass"><input class="field" name="password" type="password" minlength="8" autocomplete="new-password" required><button type="button" class="adm-eye" data-eye aria-label="أظهر كلمة المرور" aria-pressed="false">${eye}</button></span></label>
           <label>مساحة العيلة<select class="field" name="family_group_id"><option value="">بدون مساحة حالياً</option>${groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select></label>
           <label>صلاحية الحساب بالعيلة<select class="field" name="family_role"><option value="member">عضو</option><option value="admin">مشرف العيلة</option></select></label>
           <label data-confirm hidden>كلمة تأكيد العمليات<input class="field" name="confirmation_password" type="password" autocomplete="off"></label>
@@ -114,10 +122,20 @@
   }
 
   view.addEventListener('click', async e => {
+    const reveal=e.target.closest('[data-eye]');
+    if(reveal){const input=reveal.parentElement.querySelector('input');const shown=input.type==='password';input.type=shown?'text':'password';reveal.setAttribute('aria-pressed',String(shown));reveal.setAttribute('aria-label',shown?'أخفِ كلمة المرور':'أظهر كلمة المرور');return}
     const b = e.target.closest('[data-a]'); if (!b) return;
     const k = b.dataset.a;
     if (k === 'back') { selected=''; detail=null; msg=''; render(); return; }
     if (k === 'open') return openUser(b.dataset.id);
+    if (k === 'revoke-session') {
+      b.disabled=true;
+      const id=selected, r=await A.api('DELETE',`admin/users/${id}/sessions`,{id:b.dataset.id});
+      const notice=r.ok?'انتهت الجلسة.':r.data.message||'ما قدرت أنهي الجلسة.';
+      if(r.ok){await openUser(id)}else b.disabled=false;
+      const el=view.querySelector('[data-detail-msg]');if(el)el.textContent=notice;
+      return;
+    }
     if (k === 'disable') {
       if (!confirm(b.dataset.off==='1'?'توقيف الحساب بيطلّعه من كل أجهزته. متأكد؟':'تفعيل الحساب؟')) return;
       b.disabled=true;

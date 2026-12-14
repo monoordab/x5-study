@@ -20,7 +20,7 @@ function client() {
   let cookie = '';
   return {
     async call(method, path, body) {
-      const response = await fetch(`${BASE}/api/${path}`, { method, headers: { ...(cookie ? { cookie } : {}), origin: BASE }, body: body ? JSON.stringify(body) : undefined });
+      const response = await fetch(`${BASE}/api/${path}`, { method, headers: { ...(cookie ? { cookie } : {}), origin: BASE, 'user-agent': 'X5 Test Browser' }, body: body ? JSON.stringify(body) : undefined });
       const set = response.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
       return { status: response.status, data: await response.json() };
     },
@@ -39,6 +39,20 @@ const memberId = r.data.id;
 expect('username is assigned by the manager', r.data.username, username);
 expect('created account is approved immediately', r.data.approved, true);
 expect('new user can log in with username', (await member.call('POST', 'login', { identifier: username, password })).status, 200);
+const secondDevice=client();
+expect('second device can log in', (await secondDevice.call('POST','login',{identifier:username,password})).status,200);
+const ownSessions=await member.call('GET','me/sessions');
+expect('member sees two valid sessions',ownSessions.data.sessions.length,2);
+expect('current session is identified',ownSessions.data.sessions.filter(s=>s.current).length,1);
+expect('browser name stored for new sessions',ownSessions.data.sessions[0].user_agent,'X5 Test Browser');
+const currentSession=ownSessions.data.sessions.find(s=>s.current).id;
+expect('cannot revoke own current session through session list',(await member.call('DELETE','me/sessions',{id:currentSession})).status,400);
+expect('member cannot revoke via admin API',(await member.call('DELETE',`admin/users/${memberId}/sessions`,{id:currentSession})).status,403);
+const otherSession=ownSessions.data.sessions.find(s=>!s.current).id;
+expect('owner sees member sessions',(await owner.call('GET',`admin/users/${memberId}`)).data.sessions.length,2);
+expect('owner can end a selected member session',(await owner.call('DELETE',`admin/users/${memberId}/sessions`,{id:otherSession})).status,200);
+expect('ended device loses access',(await secondDevice.call('GET','me')).status,401);
+expect('other device stays signed in',(await member.call('GET','me')).status,200);
 expect('duplicate username is rejected', (await owner.call('POST', 'admin/users/create', { username, name: 'Duplicate', password })).status, 409);
 expect('non-admin cannot create accounts', (await member.call('POST', 'admin/users/create', { email: `bad.${token}@example.test`, name: 'Bad', password })).status, 403);
 expect('new user is not a superadmin', (await member.call('GET', 'admin/users')).status, 403);

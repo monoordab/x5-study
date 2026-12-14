@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-14. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v47.
+Last updated: 2026-12-14. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v49.
 
 ## The owner and how to work with him
 
@@ -105,6 +105,8 @@ Rules that bite:
 
 - Passwords: PBKDF2-SHA256 (100k), per-user salt. Sessions: random token in an HttpOnly Secure SameSite=Lax cookie,
   only its SHA-256 stored. Sign-in throttled per IP and per email. Writes must come from the site's own origin.
+- Active sessions have browser/device user-agent and last-seen timestamps (`0021_session_activity.sql`); users can view/end
+  their other sessions in Account, and the app owner can view/end a user's sessions in Users. No IP addresses stored.
 - Account roles: `superadmin` (only his account; set by SQL, no API grants it) and `user`.
 - **New accounts wait for approval** (`approved = 0`): they can only see/edit their own profile until he approves
   them in the "مستخدمين" tab. Reject deletes a waiting account. The app owner can also delete approved accounts

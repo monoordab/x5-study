@@ -175,6 +175,7 @@ Finished parts can't be given back. When all 30 are finished the khatma is marke
 | Change own name, colour, password | the account itself |
 | Delete an account | superadmin only, from Users, with the action confirmation password; a group owner must hand over a group with members first |
 | Reset another person's password | superadmin only; invalidates all of that person's sessions |
+| View and end active sessions | account owner sees and can end their other sessions; superadmin can see and end sessions of any account from Users; the current session uses Sign out |
 | Create a user directly in a family space as member or supervisor | superadmin, only in a space they own; supervisor requires the action confirmation password |
 | Switch an account off (it can't sign in) | superadmin only; never another superadmin or themselves |
 | See last activity and weekly totals for Quran pages, morning/evening adhkar, and active days | superadmin only |
