@@ -644,7 +644,7 @@ body{background:var(--bg);padding-block:12px calc(150px + env(safe-area-inset-bo
 .track .track-body{display:grid;gap:12px;padding:0 18px 18px}.track .track-body .bar,.track .track-body .info{grid-column:auto}.track .track-body .steppers{justify-content:flex-start}.track .track-body .step{min-width:76px;min-height:38px;border-radius:11px}
 .track .track-meta{font-size:.8rem;color:var(--muted);line-height:1.7}.track .track-meta .del{margin-top:8px}
 .home-timer{display:flex;align-items:center;justify-content:space-between;gap:14px;grid-column:1/-1;background:linear-gradient(135deg,var(--surface),var(--soft));border-color:color-mix(in srgb,var(--accent) 23%,var(--line))}.home-timer strong{display:block;font-size:1.05rem}.home-timer small{display:block;color:var(--muted)}.home-timer .timer-clock{font:800 1.65rem var(--display);font-variant-numeric:tabular-nums;color:var(--accent-ink)}.home-timer .timer-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.timer-sound{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;font-weight:700;color:var(--ink)}.timer-sound select{width:min(190px,55%)}
+.timer-sound{display:grid;gap:6px;width:100%;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--raised);color:var(--ink)}.focus-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin-top:8px}.focus-links a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--accent-ink);font-weight:700;text-decoration:none;text-align:center}.focus-links a:hover{border-color:var(--accent);box-shadow:0 6px 14px #143b241a}
 #view-more .tile{position:relative;min-height:145px;border:1px solid var(--line);background:linear-gradient(145deg,var(--surface) 60%,var(--raised));box-shadow:0 12px 25px #0f34201c,0 2px 3px #0f342014;transition:transform .2s,box-shadow .2s,border-color .2s}
 #view-more .tile::after{content:'↗';position:absolute;inset-inline-end:17px;top:17px;display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:var(--soft);color:var(--accent-ink);font-weight:800}
 #view-more .tile:hover{transform:translateY(-5px);box-shadow:0 20px 34px #0f34202c;border-color:var(--accent)}
@@ -676,6 +676,7 @@ body{background:var(--bg);padding-block:12px calc(150px + env(safe-area-inset-bo
   <div class="navitem"><button class="tab" role="tab" data-sec="study" id="tab-study"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a3 3 0 013-2h13v15H7a3 3 0 00-3 3zM4 5v16"/></svg><span>دراستي</span></button><div class="navsubs" id="studyNav"></div></div>
   <div class="navitem"><button class="tab" role="tab" data-sec="deen" id="tab-deen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></svg><span>ديني</span></button><div class="navsubs"><button data-subgo="deen:wird">الورد</button><button data-subgo="deen:hifz">الحفظ</button><button data-subgo="deen:adhkar">الأذكار</button><button data-subgo="deen:zad">زاد</button></div></div>
   <div class="navitem" hidden><button class="tab" role="tab" data-sec="groups" id="tab-groups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 4a4 4 0 010 7M18 14a7 7 0 014 7"/></svg><span>العيلة</span></button></div>
+  <div class="navitem" id="adminNav" hidden><button class="tab" role="tab" data-sec="admin" id="tab-admin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0112 0v2M17 6h4M19 4v4M17 17h4M17 20h4"/></svg><span>مستخدمين</span></button></div>
   <div class="navitem"><button class="tab" role="tab" data-sec="more" id="tab-tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" style="stroke-width:3.6"/></svg><span>المزيد</span></button></div>
 </nav>
 <div class="page-heading"><div><span class="section-path" id="sectionPath" hidden></span><h1 id="pageTitle">اليوم</h1><p id="pageSubtitle">برنامجك اليوم، خطوة بخطوة.</p></div></div>
@@ -688,7 +689,7 @@ body{background:var(--bg);padding-block:12px calc(150px + env(safe-area-inset-bo
     <div class="bar"><i id="dayBar" style="width:0"></i></div>
     <span class="meta" id="weekPill"></span>
   </div>
-  <div class="card home-timer"><div><strong>وقت التركيز</strong><small>شغّل المؤقّت من هون وكمل يومك</small></div><span class="timer-clock" id="homeTimerFace">25:00</span><div class="timer-actions"><button class="btn" type="button" id="homeTimerToggle">ابدأ</button><button class="btn ghost" type="button" data-subgo="tools:timer">الإعدادات والأصوات ←</button></div></div>
+  <div class="card home-timer"><div><strong>وقت التركيز</strong><small>شغّل المؤقّت من هون وكمل يومك</small></div><span class="timer-clock" id="homeTimerFace">25:00</span><div class="timer-actions"><button class="btn" type="button" id="homeTimerToggle">ابدأ</button><button class="btn ghost" type="button" data-subgo="tools:timer">خيارات التركيز ←</button></div></div>
   <aside class="agenda-aside" aria-label="تنبيهات ومواعيد"><div id="homeCards"></div><div id="familyAlerts"></div></aside>
   <div class="agenda-content"><div id="today"></div><div class="list todostrip" id="todayTodos" hidden></div></div>
 </div>
@@ -878,7 +879,7 @@ body{background:var(--bg);padding-block:12px calc(150px + env(safe-area-inset-bo
     <button class="tile" type="button" data-subgo="tools:stats"><span class="ic" style="background:var(--d-deen)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6L3 10l6-1z"/></svg></span><span><b>إنجازاتي</b><small>المستوى والشارات</small></span></button>
     <button class="tile" type="button" data-subgo="tools:settings"><span class="ic" style="background:var(--d-lang)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg></span><span><b>الإعدادات</b><small>الكورسات والمواعيد</small></span></button>
     <button class="tile" type="button" id="moreAccount" hidden><span class="ic" style="background:var(--d-lang)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0"/></svg></span><span><b>حسابي</b><small>الدخول والمزامنة</small></span></button>
-    <button class="tile" type="button" data-view="admin" id="moreAdmin" hidden><span class="ic" style="background:var(--d-read)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg></span><span><b>الإدارة</b><small><span id="admNote">الحسابات</span></small></span></button>
+    <button class="tile" type="button" data-view="admin" id="moreAdmin" hidden><span class="ic" style="background:var(--d-read)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg></span><span><b>مستخدمين</b><small><span id="admNote">الحسابات</span></small></span></button>
     <button class="tile" type="button" data-subgo="tools:ai" id="moreAi" hidden><span class="ic" style="background:var(--d-code)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></span><span><b>اسأل Claude</b><small>كويز وملخّص</small></span></button>
   </div>
 </div>
@@ -898,7 +899,7 @@ body{background:var(--bg);padding-block:12px calc(150px + env(safe-area-inset-bo
       <div id="tmTree" aria-hidden="true"></div>
       <div class="timer-face" id="tmFace">25:00</div>
       <div class="seg" id="tmPresets"></div>
-      <label class="timer-sound">صوت التركيز <select class="field" id="tmSound"><option value="off">بدون صوت</option><option value="rain">مطر هادئ</option><option value="brown">ضجيج ناعم</option></select></label>
+      <div class="timer-sound"><strong>اسمع شي يساعدك تركز</strong><span class="muted">اختياري · بيفتح يوتيوب بنافذة تانية</span><div class="focus-links"><a href="https://www.youtube.com/watch?v=sa61rE36264" target="_blank" rel="noopener noreferrer">🌧 مطر وغابة · بدون موسيقى</a><a href="https://www.youtube.com/watch?v=Er2gib_u4xM" target="_blank" rel="noopener noreferrer">〰 ضجيج بني · بدون موسيقى</a><a href="https://www.youtube.com/watch?v=53gNFOqDFcE" target="_blank" rel="noopener noreferrer">♫ Lo-fi هادئ للدراسة</a></div></div>
       <div class="fc-row"><button class="btn" id="tmStart">ابدأ</button><button class="btn ghost" id="tmStop" disabled>وقّف واحفظ</button></div>
       <span class="muted" id="tmNote">المؤقّت بيكمل أثناء تنقلك بالموقع، وبينبّهك بصوت عند النهاية.</span>
       <span hidden id="tmCatLabel"></span>
@@ -1349,6 +1350,11 @@ function renderToday(){
       acts:h.target>1&&!done?`<button class="step plus" data-hab="inc" data-id="${h.id}" ${dis}>+1</button>`:''});
   });
   /* postponed for today: hidden, never counted as a miss (a streak only looks at what was recorded) */
+  const hour=new Date().getHours();
+  for(const [id,visible] of [['sabah',hour>=5&&hour<12],['masaa',hour>=15],['nawm',hour>=20]]){
+    const index=rows.findIndex(r=>r.id===id);
+    if(index>=0&&!visible&&!rows[index].on)rows.splice(index,1);
+  }
   const sk=(state.skip||{})[k]||{};
   for(let i=rows.length-1;i>=0;i--)if(sk[rows[i].id]&&!rows[i].on)rows.splice(i,1);
   /* carried over: a habit of a chosen day that was due yesterday, not done, not postponed, and isn't due again today */
@@ -1486,8 +1492,8 @@ function renderHomeCards(){
   /* in-app reminders: what is still open at this hour; «تمام» hides one for today (state.skip, never a miss) */
   const hr=new Date().getHours(),dk=dkDay(t),sk=(state.skip||{})[t]||{};
   const notes=[];
-  if(!dk.sabah&&hr>=5&&hr<15)notes.push(['n_sabah','أذكار الصباح','لسا ما قرأتها اليوم','deen']);
-  if(!dk.masaa&&hr>=16&&hr<23)notes.push(['n_masaa','أذكار المساء','وقتها هلق','deen']);
+  if(!dk.sabah&&hr>=5&&hr<12)notes.push(['n_sabah','أذكار الصباح','وقتها هلق','deen']);
+  if(!dk.masaa&&hr>=15&&hr<23)notes.push(['n_masaa','أذكار المساء','وقتها هلق','deen']);
   if(!dk.nawm&&hr>=21)notes.push(['n_nawm','أذكار النوم','قبل ما تنام','deen']);
   if(hr>=18&&qOn(t)<qGoal())notes.push(['n_wird','ورد القرآن',`باقي ${qGoal()-qOn(t)} من ${qGoal()} صفحات`,'deen']);
   const dueN=state.todos.filter(x=>!x.done&&x.due&&x.due<=t).length;
@@ -1800,11 +1806,7 @@ async function speak(text,lang){
 const PRESETS=[25,50,90];
 let tm={cat:BASIC?'lang':'code',len:25,running:false,endAt:0,left:25*60000,startedLeft:25*60000,tick:null};
 try{const saved=JSON.parse(localStorage.getItem('x5-timer')||'null');if(saved&&PRESETS.includes(saved.len)&&CATS[saved.cat])Object.assign(tm,{cat:saved.cat,len:saved.len,running:!!saved.running,endAt:Number(saved.endAt)||0,left:Number(saved.left)||saved.len*60000})}catch(_){}
-let tmSound='off';try{tmSound=localStorage.getItem('x5-timer-sound')||'off'}catch(_){}
-let focusAudio=null,focusSource=null;
 function persistFocusTimer(){try{localStorage.setItem('x5-timer',JSON.stringify({cat:tm.cat,len:tm.len,running:tm.running,endAt:tm.endAt,left:tm.left}))}catch(_){}}
-function stopFocusSound(){try{focusSource?.stop()}catch(_){}focusSource=null}
-function startFocusSound(){stopFocusSound();if(tmSound==='off'||!tm.running)return;try{focusAudio=focusAudio||new (window.AudioContext||window.webkitAudioContext)();focusAudio.resume();const rate=focusAudio.sampleRate,buffer=focusAudio.createBuffer(1,rate*2,rate),out=buffer.getChannelData(0);let last=0;for(let i=0;i<out.length;i++){const white=Math.random()*2-1;last=tmSound==='brown'?(last+.02*white)/1.01:.7*last+.3*white;out[i]=last*(tmSound==='brown'?2.8:.65)}const src=focusAudio.createBufferSource(),gain=focusAudio.createGain();src.buffer=buffer;src.loop=true;gain.gain.value=tmSound==='brown'?.13:.10;src.connect(gain);gain.connect(focusAudio.destination);src.start();focusSource=src}catch(_){}}
 function fmt(ms){const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 const treeSvg=(p,wilt)=>`<svg viewBox="0 0 40 48" class="tree${wilt?' wilt':''}" aria-hidden="true"><ellipse class="ground" cx="20" cy="45" rx="15" ry="2"/><path class="trunk" d="M17 34h6l-1 11h-4z"/><g class="crown" style="transform-origin:20px 39px;transform:scale(${p})"><path class="leaf" d="M20 17 36 36q2 2-2 2H6q-4 0-2-2z"/><path class="leaf mid" d="M20 10 32 28q2 2-2 2H10q-4 0-2-2z"/><path class="leaf top" d="M20 4 29 19q1 2-2 2H13q-3 0-2-2z"/></g></svg>`;
 /* the tree grows while the timer runs */
@@ -1826,7 +1828,6 @@ function renderTimerCtl(){
   $('#tmFace').textContent=fmt(tm.running?tm.endAt-Date.now():tm.left);
   $('#homeTimerFace').textContent=fmt(tm.running?tm.endAt-Date.now():tm.left);
   $('#homeTimerToggle').textContent=tm.running?'وقفة':(tm.left<tm.len*60000?'كمّل':'ابدأ');
-  $('#tmSound').value=['off','rain','brown'].includes(tmSound)?tmSound:'off';
   drawTree();
 }
 function tmTick(){
@@ -1838,15 +1839,15 @@ function tmTick(){
   if(left<=0)tmFinish(true);
 }
 function tmStartPause(){
-  if(tm.running){tm.left=Math.max(0,tm.endAt-Date.now());tm.running=false;clearInterval(tm.tick);stopFocusSound();document.title='X5 Plan'}
-  else{tm.endAt=Date.now()+tm.left;tm.running=true;clearInterval(tm.tick);tm.tick=setInterval(tmTick,500);startFocusSound()}
+  if(tm.running){tm.left=Math.max(0,tm.endAt-Date.now());tm.running=false;clearInterval(tm.tick);document.title='X5 Plan'}
+  else{tm.endAt=Date.now()+tm.left;tm.running=true;clearInterval(tm.tick);tm.tick=setInterval(tmTick,500)}
   persistFocusTimer();
   renderTimerCtl();
 }
 function tmFinish(complete){
   const left=tm.running?Math.max(0,tm.endAt-Date.now()):tm.left;
   const used=Math.round((tm.len*60000-left)/60000);
-  clearInterval(tm.tick);tm.running=false;stopFocusSound();document.title='X5 Plan';
+  clearInterval(tm.tick);tm.running=false;document.title='X5 Plan';
   tm.left=tm.len*60000;
   persistFocusTimer();
   if(used>=1&&canWrite){
@@ -1952,13 +1953,13 @@ function renderAll(){
 /* ---------- sections & views ---------- */
 /* Every screen is a .view; each belongs to one of the five sections. public/*.js add their own views
    (groups, outing, admin) and talk to the page through window.X5Nav and the 'x5-view' event. */
-const SEC_OF={home:'home',todo:'home',habits:'home',summary:'home',exams:'study',lang:'study',code:'study',read:'study',deen:'deen',groups:'groups',outing:'groups',more:'more',tools:'more',admin:'more'};
-const SEC_TITLE={home:'اليوم',study:'دراستي',deen:'ديني',groups:'العيلة',more:'المزيد'};
-const SEC_SUBTITLE={home:'برنامجك اليوم، خطوة بخطوة.',study:'كورساتك وامتحاناتك وقراءتك بمكان واحد.',deen:'وردك وأذكارك وتقدّمك.',groups:'أفراد العيلة وخططهم وتقدّمهم بمكان واحد.',more:'أدواتك وإعدادات حسابك.'};
+const SEC_OF={home:'home',todo:'home',habits:'home',summary:'home',exams:'study',lang:'study',code:'study',read:'study',deen:'deen',groups:'groups',outing:'groups',more:'more',tools:'more',admin:'admin'};
+const SEC_TITLE={home:'اليوم',study:'دراستي',deen:'ديني',groups:'العيلة',admin:'مستخدمين',more:'المزيد'};
+const SEC_SUBTITLE={home:'برنامجك اليوم، خطوة بخطوة.',study:'كورساتك وامتحاناتك وقراءتك بمكان واحد.',deen:'وردك وأذكارك وتقدّمك.',groups:'أفراد العيلة وخططهم وتقدّمهم بمكان واحد.',admin:'الحسابات، الصلاحيات، السجل وطلبات المتجر.',more:'أدواتك وإعدادات حسابك.'};
 const studySubs=()=>[['lang',BASIC?'كورساتي':'لغات'],...(BASIC?[]:[['code','برمجة']]),...state.sections.map(s=>[s.id,CATS[s.id]]),['exams','امتحانات'],['read','قراءة']];
 const HOME_SUBS=[['home','يومي'],['todo','مهامي'],['habits','عاداتي'],['summary','ملخّصي']];
 const secOf=v=>isSec(v)?'study':SEC_OF[v];
-const LAST={home:'home',study:'lang',deen:'deen',groups:'groups',more:'more'};
+const LAST={home:'home',study:'lang',deen:'deen',groups:'groups',admin:'admin',more:'more'};
 const EXT_ACTION={};
 let VIEW='home';
 function show(v){
@@ -1970,7 +1971,7 @@ function show(v){
   /* a section opens where you left it; "اليوم" and "المزيد" always open on their first screen */
   if(sec==='study')LAST.study=v;
   const pages = sec==='study' ? studySubs() : HOME_SUBS;
-  const title = pages.find(([id])=>id===v)?.[1] || ({tools:'الأدوات',admin:'الإدارة'})[v] || SEC_TITLE[sec];
+  const title = pages.find(([id])=>id===v)?.[1] || ({tools:'الأدوات',admin:'مستخدمين'})[v] || SEC_TITLE[sec];
   $('#pageTitle').textContent=title;
   $('#pageSubtitle').textContent=SEC_SUBTITLE[sec]||'';
   $('#sectionPath').textContent=SEC_TITLE[sec];
@@ -2310,9 +2311,9 @@ document.addEventListener('click',e=>{
 });
 $('#tmStart').addEventListener('click',tmStartPause);
 $('#homeTimerToggle').addEventListener('click',tmStartPause);
-$('#tmSound').addEventListener('change',e=>{tmSound=e.target.value;try{localStorage.setItem('x5-timer-sound',tmSound)}catch(_){}if(tm.running)startFocusSound()});
 $('#tmStop').addEventListener('click',()=>tmFinish(false));
 if(tm.running){if(tm.endAt<=Date.now())tmFinish(true);else tm.tick=setInterval(tmTick,500)}
+setInterval(()=>{if(VIEW==='home')renderToday()},5*60_000);
 document.addEventListener('change',e=>{const i=e.target.closest('[data-ppdate]');if(!i||!canWrite||!i.value)return;
   const t=state.todos.find(x=>x.id===i.dataset.ppdate);if(!t||i.value<=todayKey())return;
   t.due=i.value;t.pp=(t.pp||0)+1;ppOpen=null;moreTd=null;renderTodos();renderToday();renderBadges();save()});

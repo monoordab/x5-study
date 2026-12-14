@@ -12,6 +12,8 @@ const id = crypto.randomUUID(), salt = randomBytes(16), iterations = 100_000;
 const hash = pbkdf2Sync(password, salt, iterations, 32, 'sha256').toString('base64');
 const salt64 = salt.toString('base64');
 const sql = query => execFileSync(process.execPath, [WRANGLER, 'd1', 'execute', 'x5-study', '--local', '--command', query], { stdio: 'pipe' });
+const actionPassword=`Action-${token}-123`, actionSalt=randomBytes(16);
+sql(`INSERT INTO security_settings (id,action_password_hash,action_password_salt,iterations,updated_at) VALUES (1,${quote(pbkdf2Sync(actionPassword,actionSalt,100000,32,'sha256').toString('base64'))},${quote(actionSalt.toString('base64'))},100000,${Date.now()}) ON CONFLICT(id) DO UPDATE SET action_password_hash=excluded.action_password_hash,action_password_salt=excluded.action_password_salt,iterations=excluded.iterations,updated_at=excluded.updated_at`);
 sql(`INSERT INTO users (id,email,pass_hash,pass_salt,pass_iter,created_at,display_name,color,role,plan,disabled,approved,last_active_at) VALUES (${quote(id)},${quote(email)},${quote(hash)},${quote(salt64)},${iterations},${Date.now()},'Family Test Owner','#8C96FF','superadmin','basic',0,1,NULL)`);
 
 function client() {
@@ -50,6 +52,32 @@ expect('admin sees the adjustable Quran target', row.metrics.quranGoal, 4);
 expect('admin sees morning adhkar days', row.metrics.morningDays, 1);
 expect('admin sees evening adhkar days', row.metrics.eveningDays, 1);
 expect('activity dashboard excludes raw private progress', Object.hasOwn(row, 'progress_data'), false);
+
+expect('member cannot delete own account', (await member.call('DELETE','me',{password})).status,403);
+expect('member cannot open admin user file', (await member.call('GET',`admin/users/${memberId}`)).status,403);
+expect('owner sees member account file', (await owner.call('GET',`admin/users/${memberId}`)).data.account.username,username);
+expect('action password is configured', (await owner.call('GET','admin/action-password')).data.configured,true);
+const group=await owner.call('POST','groups',{name:`Test Family ${token}`,confirmation_password:actionPassword});
+expect('owner creates a family space',group.status,201);
+const supervisorName=`super_${token}`;
+expect('supervisor creation needs action password',(await owner.call('POST','admin/users/create',{username:supervisorName,name:'Supervisor',password,family_group_id:group.data.id,family_role:'admin'})).status,403);
+const supervisor=await owner.call('POST','admin/users/create',{username:supervisorName,name:'Supervisor',password,family_group_id:group.data.id,family_role:'admin',confirmation_password:actionPassword});
+expect('owner creates family supervisor',supervisor.status,201);
+const supervisorFile=await owner.call('GET',`admin/users/${supervisor.data.id}`);
+expect('family supervisor role saved in membership',supervisorFile.data.memberships[0].role,'admin');
+expect('global account role remains user',supervisorFile.data.account.role,'user');
+expect('non-owner cannot add a supervisor to space',(await member.call('POST','admin/users/create',{username:`bad_${token}`,name:'Bad',password,family_group_id:group.data.id,family_role:'admin',confirmation_password:actionPassword})).status,403);
+const courseId=crypto.randomUUID(),requestId=crypto.randomUUID(),rewardId=crypto.randomUUID();
+sql(`INSERT INTO family_courses(id,group_id,title,created_by,created_at) VALUES (${quote(courseId)},${quote(group.data.id)},'Test course',${quote(id)},${Date.now()})`);
+sql(`INSERT INTO family_course_requests(id,group_id,user_id,course_id,status,created_at) VALUES (${quote(requestId)},${quote(group.data.id)},${quote(supervisor.data.id)},${quote(courseId)},'approved',${Date.now()})`);
+sql(`INSERT INTO family_course_enrollments(group_id,course_id,user_id,request_id,enrolled_at,enrolled_by) VALUES (${quote(group.data.id)},${quote(courseId)},${quote(supervisor.data.id)},${quote(requestId)},${Date.now()},${quote(id)})`);
+sql(`INSERT INTO family_reward_requests(id,group_id,user_id,reward_type,title,stars,amount_syp,created_at) VALUES (${quote(rewardId)},${quote(group.data.id)},${quote(supervisor.data.id)},'gift','Test gift',2,20,${Date.now()})`);
+const withRequests=await owner.call('GET',`admin/users/${supervisor.data.id}`);
+expect('owner sees this user shop request',withRequests.data.rewardRequests[0].title,'Test gift');
+expect('owner sees this user course request',withRequests.data.courseRequests[0].title,'Test course');
+expect('delete requires action password',(await owner.call('DELETE',`admin/users/${supervisor.data.id}`,{confirmation_password:'wrong'})).status,403);
+expect('owner can delete an enrolled family supervisor',(await owner.call('DELETE',`admin/users/${supervisor.data.id}`,{confirmation_password:actionPassword})).status,200);
+expect('deleted account file is gone',(await owner.call('GET',`admin/users/${supervisor.data.id}`)).status,404);
 
 expect('admin resets member password', (await owner.call('POST', `admin/users/${memberId}/password`, { password: newPassword })).status, 200);
 expect('password reset invalidates existing session', (await member.call('GET', 'me')).status, 401);

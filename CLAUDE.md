@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-14. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v46.
+Last updated: 2026-12-14. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v47.
 
 ## The owner and how to work with him
 
@@ -107,14 +107,17 @@ Rules that bite:
   only its SHA-256 stored. Sign-in throttled per IP and per email. Writes must come from the site's own origin.
 - Account roles: `superadmin` (only his account; set by SQL, no API grants it) and `user`.
 - **New accounts wait for approval** (`approved = 0`): they can only see/edit their own profile until he approves
-  them in the "الإدارة" tab. Reject deletes a waiting account; approved accounts can only be switched off.
+  them in the "مستخدمين" tab. Reject deletes a waiting account. The app owner can also delete approved accounts
+  there with the action confirmation password, unless that account owns a shared family space.
+- Creating a username account can attach it directly to one family space the app owner owns, as member or supervisor.
+  Supervisor selection requires the action confirmation password. Global account role remains `user`.
 - Group roles owner/admin/member; invite links are unique and **single-use** (use claimed atomically).
 - Members never see each other's emails or private plans. Regular members share a limited family progress summary; managers can opt in or out. Education profile and detailed daily logs remain separately opt-in.
 - On a shared device, local progress from a different account is cleared before syncing (`meta.owner` in sync.js).
 
 ## Navigation (page + public/*.js)
 
-- Every screen is a `.view`; `SEC_OF` in the page maps it to one of the five sections. Move between screens with
+- Every screen is a `.view`; `SEC_OF` in the page maps it to a section, including owner-only `admin`. Move between screens with
   `window.X5Nav.go(name)`; listen for the `x5-view` event to render. `X5Nav.action(view, {label, run})` sets the main
   button for views the page doesn't own. The DBN tab and the account/admin tiles stay hidden without the PWA scripts.
 

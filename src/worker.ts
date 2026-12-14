@@ -228,19 +228,6 @@ async function updateMe(req: Request, env: Env, me: User): Promise<Response> {
   return json(profile({ ...me, name, color }));
 }
 
-async function deleteMe(req: Request, env: Env, me: User): Promise<Response> {
-  const body = await readJson<{ password?: string }>(req);
-  const row = await env.DB.prepare('SELECT pass_hash, pass_salt, pass_iter FROM users WHERE id = ?').bind(me.id)
-    .first<{ pass_hash: string; pass_salt: string; pass_iter: number }>();
-  if (!row || !sameBytes(await hashPassword(String(body?.password || ''), fromB64(row.pass_salt), row.pass_iter), row.pass_hash))
-    return fail(401, 'wrong_credentials', 'كلمة المرور غلط.');
-  if (me.role === 'superadmin') return fail(403, 'forbidden', 'حساب صاحب التطبيق ما بينحذف من هون.');
-  const blocked = await prepareAccountDeletion(env, me.id);
-  if (blocked) return blocked;
-  await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(me.id).run();
-  return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });
-}
-
 async function adminUsers(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
     `SELECT u.id, u.email, u.username, u.display_name AS name, u.color, u.role, u.plan, u.disabled, u.approved, u.created_at, u.last_active_at,
@@ -275,7 +262,7 @@ async function adminUsers(env: Env): Promise<Response> {
 }
 
 async function adminCreateUser(req: Request, env: Env, me: User): Promise<Response> {
-  const body = await readJson<{ username?: unknown; email?: unknown; name?: unknown; password?: unknown }>(req, 8 * 1024);
+  const body = await readJson<{ username?: unknown; email?: unknown; name?: unknown; password?: unknown; family_group_id?: unknown; family_role?: unknown; confirmation_password?: string }>(req, 8 * 1024);
   const username = String(body?.username || '').trim().toLowerCase();
   const email = username ? `${username}@x5.local` : String(body?.email || '').trim().toLowerCase();
   const name = cleanName(body?.name), password = String(body?.password || '');
@@ -283,6 +270,17 @@ async function adminCreateUser(req: Request, env: Env, me: User): Promise<Respon
   if (!EMAIL_RE.test(email)) return fail(400, 'bad_email', 'الإيميل مو مزبوط.');
   if (!name) return fail(400, 'bad_name', 'اكتب اسم الفرد.');
   if (password.length < 8 || password.length > 200) return fail(400, 'weak_password', 'كلمة المرور لازم تكون 8 أحرف على الأقل.');
+  const groupId = String(body?.family_group_id || ''), familyRole = String(body?.family_role || 'member');
+  if (!['member','admin'].includes(familyRole) || (familyRole === 'admin' && !groupId))
+    return fail(400, 'bad_role', 'اختار عضو أو مشرف ضمن مساحة عيلة.');
+  if (groupId) {
+    const group = await env.DB.prepare(`SELECT g.id,(SELECT COUNT(*) FROM group_members x WHERE x.group_id=g.id) AS members
+      FROM groups g JOIN group_members m ON m.group_id=g.id AND m.user_id=? AND m.role='owner' WHERE g.id=?`).bind(me.id,groupId).first<{id:string;members:number}>();
+    if (!group) return fail(403,'forbidden','بس مالك مساحة العيلة بيقدر يضيف أعضاء أو مشرفين إلها.');
+    if (group.members >= 50) return fail(409,'group_full','مساحة العيلة وصلت للحد الأقصى.');
+    if (familyRole === 'admin' && !(await verifyActionPassword(env,body?.confirmation_password)))
+      return fail(403,'confirmation_required','كلمة تأكيد العمليات غير صحيحة.');
+  }
   if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first())
     return fail(409, 'username_taken', 'اسم المستخدم مستخدم من قبل.');
   if (username && await env.DB.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first())
@@ -293,9 +291,10 @@ async function adminCreateUser(req: Request, env: Env, me: User): Promise<Respon
     env.DB.prepare(`INSERT INTO users (id, email, username, pass_hash, pass_salt, pass_iter, created_at, display_name, color, role, plan, disabled, approved, last_active_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'user', 'basic', 0, 1, NULL)`)
       .bind(id, email, username || null, await hashPassword(password, salt, PBKDF2_ITER), b64(salt), PBKDF2_ITER, now, name, color),
+    ...(groupId ? [env.DB.prepare('INSERT INTO group_members (group_id,user_id,role,joined_at) VALUES (?,?,?,?)').bind(groupId,id,familyRole,now)] : []),
     env.DB.prepare('INSERT INTO audit (at, actor_id, group_id, action, target_id) VALUES (?, ?, NULL, ?, ?)').bind(now, me.id, 'create_user', id),
   ]);
-  return json({ id, email, username: username || null, name, color, role: 'user', plan: 'basic', approved: true }, 201);
+  return json({ id, email, username: username || null, name, color, role: 'user', family_group_id:groupId||null, family_role:groupId?familyRole:null, plan: 'basic', approved: true }, 201);
 }
 
 async function adminResetPassword(req: Request, env: Env, me: User, uid: string): Promise<Response> {
@@ -312,6 +311,57 @@ async function adminResetPassword(req: Request, env: Env, me: User, uid: string)
     env.DB.prepare('INSERT INTO audit (at, actor_id, group_id, action, target_id) VALUES (?, ?, NULL, ?, ?)').bind(now, me.id, 'admin_reset_password', uid),
   ]);
   return json({ ok: true, sessionsRevoked: true });
+}
+
+async function adminUserDetail(env: Env, me: User, uid: string): Promise<Response> {
+  const account = await env.DB.prepare('SELECT id, username, email, display_name AS name, role, disabled, approved, created_at, last_active_at FROM users WHERE id = ?')
+    .bind(uid).first();
+  if (!account) return fail(404, 'not_found', 'الحساب مو موجود.');
+  const [memberships, requests, daily, courses, stars] = await Promise.all([
+    env.DB.prepare(`SELECT g.id AS group_id,g.name AS group_name,m.role,
+      (SELECT role FROM group_members own WHERE own.group_id=g.id AND own.user_id=?) AS my_role
+      FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.user_id=? ORDER BY g.name`).bind(me.id,uid).all(),
+    env.DB.prepare(`SELECT r.id,r.group_id,g.name AS group_name,r.title,r.reward_type,r.stars,r.amount_syp,r.status,r.created_at
+      FROM family_reward_requests r JOIN groups g ON g.id=r.group_id
+      JOIN group_members manager ON manager.group_id=r.group_id AND manager.user_id=? AND manager.role IN ('owner','admin')
+      WHERE r.user_id=? ORDER BY r.created_at DESC LIMIT 40`).bind(me.id,uid).all(),
+    env.DB.prepare(`SELECT e.study_date,e.subject,e.activity,e.minutes,g.name AS group_name
+      FROM family_daily_entries e JOIN groups g ON g.id=e.group_id
+      JOIN family_profiles p ON p.group_id=e.group_id AND p.user_id=e.user_id AND p.share_daily=1
+      JOIN group_members manager ON manager.group_id=e.group_id AND manager.user_id=? AND manager.role IN ('owner','admin')
+      WHERE e.user_id=? ORDER BY e.study_date DESC,e.created_at DESC LIMIT 30`).bind(me.id,uid).all(),
+    env.DB.prepare(`SELECT c.title,r.status,r.created_at,g.name AS group_name FROM family_course_requests r
+      JOIN family_courses c ON c.id=r.course_id JOIN groups g ON g.id=r.group_id
+      JOIN group_members manager ON manager.group_id=r.group_id AND manager.user_id=? AND manager.role IN ('owner','admin')
+      WHERE r.user_id=? ORDER BY r.created_at DESC LIMIT 20`).bind(me.id,uid).all(),
+    env.DB.prepare(`SELECT g.name AS group_name,COALESCE(SUM(l.delta),0) AS balance FROM family_star_ledger l
+      JOIN groups g ON g.id=l.group_id JOIN group_members manager ON manager.group_id=l.group_id AND manager.user_id=? AND manager.role IN ('owner','admin')
+      WHERE l.user_id=? GROUP BY l.group_id ORDER BY g.name`).bind(me.id,uid).all(),
+  ]);
+  return json({ account, memberships: memberships.results, rewardRequests: requests.results, dailyEntries: daily.results,
+    courseRequests: courses.results, stars: stars.results });
+}
+
+async function adminDeleteUser(req: Request, env: Env, me: User, uid: string): Promise<Response> {
+  const target = await env.DB.prepare('SELECT role FROM users WHERE id=?').bind(uid).first<{role:string}>();
+  if (!target) return fail(404, 'not_found', 'الحساب مو موجود.');
+  if (uid === me.id || target.role === 'superadmin') return fail(403, 'forbidden', 'حساب صاحب التطبيق ما بينحذف.');
+  const body = await readJson<{confirmation_password?:string}>(req,2048);
+  if (!(await verifyActionPassword(env,body?.confirmation_password))) return fail(403,'confirmation_required','كلمة تأكيد العمليات غير صحيحة.');
+  const blocked = await prepareAccountDeletion(env,uid);
+  if (blocked) return blocked;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM family_course_enrollments WHERE user_id=?').bind(uid),
+    env.DB.prepare('UPDATE family_prayer_schedules SET updated_by=? WHERE updated_by=?').bind(me.id,uid),
+    env.DB.prepare('UPDATE family_reward_items SET created_by=? WHERE created_by=?').bind(me.id,uid),
+    env.DB.prepare('UPDATE family_courses SET created_by=? WHERE created_by=?').bind(me.id,uid),
+    env.DB.prepare('UPDATE family_course_enrollments SET enrolled_by=? WHERE enrolled_by=?').bind(me.id,uid),
+    env.DB.prepare('UPDATE family_course_requests SET resolved_by=NULL WHERE resolved_by=?').bind(uid),
+    env.DB.prepare('UPDATE groups SET created_by=? WHERE created_by=?').bind(me.id,uid),
+    env.DB.prepare('DELETE FROM users WHERE id=?').bind(uid),
+    env.DB.prepare('INSERT INTO audit (at,actor_id,group_id,action,target_id) VALUES (?,?,NULL,?,?)').bind(Date.now(),me.id,'admin_delete_user',uid),
+  ]);
+  return json({ok:true});
 }
 
 async function adminDisable(req: Request, env: Env, me: User, uid: string): Promise<Response> {
@@ -347,10 +397,10 @@ async function adminReject(env: Env, me: User, uid: string): Promise<Response> {
   return json({ ok: true });
 }
 
-const ADMIN_USER = /^\/api\/admin\/users\/([0-9a-f-]{36})\/(disable|approve|reject|password)$/;
+const ADMIN_USER = /^\/api\/admin\/users\/([0-9a-f-]{36})(?:\/(disable|approve|reject|password))?$/;
 
 /** What an account waiting for approval may still do. */
-const PENDING_ALLOWED = new Set(['GET /api/me', 'PATCH /api/me', 'DELETE /api/me', 'POST /api/password']);
+const PENDING_ALLOWED = new Set(['GET /api/me', 'PATCH /api/me', 'POST /api/password']);
 
 // ---------- router ----------
 
@@ -377,7 +427,7 @@ export default {
         return fail(403, 'pending_approval', 'حسابك بانتظار موافقة صاحب التطبيق.');
       if (route === 'GET /api/me') return json(profile(user));
       if (route === 'PATCH /api/me') return await updateMe(req, env, user);
-      if (route === 'DELETE /api/me') return await deleteMe(req, env, user);
+      if (route === 'DELETE /api/me') return fail(403,'admin_only','حذف الحسابات حصراً من صفحة المستخدمين عند صاحب التطبيق.');
       const familySelf = await familySelfRoute(req, env, user, url);
       if (familySelf) return familySelf;
       if (url.pathname.startsWith('/api/admin/')) {
@@ -397,6 +447,8 @@ export default {
         if (route === 'GET /api/admin/users') return await adminUsers(env);
         if (route === 'POST /api/admin/users/create') return await adminCreateUser(req, env, user);
         const m = url.pathname.match(ADMIN_USER);
+        if (m && req.method === 'GET' && !m[2]) return await adminUserDetail(env,user,m[1]);
+        if (m && req.method === 'DELETE' && !m[2]) return await adminDeleteUser(req,env,user,m[1]);
         if (m && req.method === 'POST') {
           if (m[2] === 'disable') return await adminDisable(req, env, user, m[1]);
           if (m[2] === 'approve') return await adminApprove(env, user, m[1]);

@@ -290,7 +290,6 @@
           <div class="account-actions"><button class="account-action sync-action" type="button" data-act="sync">${actionIcon('sync')}<span>زامن هلق</span></button><button class="account-action" type="button" data-xgo="password">${actionIcon('key')}<span>غيّر كلمة المرور</span></button></div>
           <button class="account-action logout-action" type="button" data-act="logout">${actionIcon('logout')}<span>تسجيل خروج</span></button>
         </div>
-        <div class="account-danger"><button class="account-action delete-action" type="button" data-xgo="delete">${actionIcon('trash')}<span>احذف حسابي</span></button></div>
       </form>`;
     } else if (view === 'password') {
       dlg.innerHTML = `<form data-form="password" novalidate>
@@ -300,15 +299,6 @@
         <span class="err" data-err></span>
         <button class="btn" type="submit">احفظ</button>
         <p class="muted">بعد التغيير، باقي أجهزتك بتطلع من الحساب.</p>
-        <div class="row2"><button type="button" class="lnk" data-xgo="account">رجوع</button>${close}</div>
-      </form>`;
-    } else if (view === 'delete') {
-      dlg.innerHTML = `<form data-form="delete" novalidate>
-        <h2>حذف الحساب</h2>
-        <p class="muted">رح ينحذف حسابك وتقدمك المحفوظ بالسيرفر، وبتطلع من كل مجموعاتك. ما في رجعة. المجموعات اللي إنت مالكها وفيها ناس، لازم تسلّمها لحدا أول.</p>
-        <label>اكتب كلمة المرور للتأكيد<input class="field" name="password" type="password" autocomplete="current-password" required dir="ltr"></label>
-        <span class="err" data-err></span>
-        <button class="btn danger" type="submit">احذف حسابي نهائياً</button>
         <div class="row2"><button type="button" class="lnk" data-xgo="account">رجوع</button>${close}</div>
       </form>`;
     } else if (view === 'waiting') {
@@ -360,12 +350,10 @@
       let r;
       if (kind === 'password') r = await api('POST', 'password', v);
       else if (kind === 'profile') r = await api('PATCH', 'me', { name: v.name, color: v.color });
-      else if (kind === 'delete') r = await api('DELETE', 'me', { password: v.password });
       else r = await api('POST', 'login', { identifier: v.identifier, password: v.password });
       if (!r.ok) { err.textContent = r.data.message || 'ما زبط، جرّب كمان مرة.'; return; }
       if (kind === 'password') { err.style.color = 'var(--done)'; err.textContent = 'تغيّرت كلمة المرور.'; form.reset(); return; }
       if (kind === 'profile') { Object.assign(meta, { name: r.data.name, color: r.data.color }); saveMeta(); render(); err.style.color = 'var(--done)'; err.textContent = 'انحفظ.'; return; }
-      if (kind === 'delete') { signedOut(); closeDialog(); return; }
       meta.email = r.data.email; meta.username = r.data.username || null; meta.id = r.data.id; meta.base = 0; saveMeta(); setState('saving');
       await firstSync(false);
       if (afterLogin) { const fn = afterLogin; afterLogin = null; fn(); }
