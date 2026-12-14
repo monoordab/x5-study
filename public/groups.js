@@ -42,7 +42,8 @@
   // same table as the server's can()
   function can(role, action) {
     if (!role) return false;
-    if (['rename', 'invite', 'view_audit', 'remove_member'].includes(action)) return role === 'owner' || role === 'admin';
+    if (action === 'invite') return role === 'owner';
+    if (['rename', 'view_audit', 'remove_member'].includes(action)) return role === 'owner' || role === 'admin';
     if (['remove_admin', 'set_role', 'transfer', 'delete_group'].includes(action)) return role === 'owner';
     return action === 'view';
   }
@@ -52,6 +53,8 @@
   .g-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#0B0E24;flex:none}
   .g-role{font-size:.72rem;border-radius:999px;padding:1px 9px;font-weight:600;white-space:nowrap}
   .g-role.owner{background:var(--accent);color:var(--on-accent)} .g-role.admin{background:var(--done);color:#0B0E24} .g-role.member{background:var(--sunk);color:var(--muted)}
+  .g-new{align-self:flex-start}.g-new>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 20px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:800;cursor:pointer;box-shadow:0 10px 22px -12px var(--accent)}
+  .g-new>summary::-webkit-details-marker{display:none}.g-new[open]{align-self:stretch}.g-new[open]>summary{margin-bottom:12px}.g-new .g-new-form{max-width:640px}
   .g-new{display:flex;flex-direction:column;gap:10px}
   .g-row{display:flex;align-items:center;gap:12px;padding:12px 14px;min-width:0}
   .g-row .b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -163,15 +166,15 @@
     const TINT = ['var(--d-code)', 'var(--d-lang)', 'var(--d-deen)', 'var(--d-read)'];
     view.innerHTML = `
       <div class="sec">
-        <div class="sec-head"><h2>مساحات العيلة</h2><span class="note">كل مساحة إلها أفرادها وخططها وملفاتها</span></div>
+        <div class="sec-head"><h2>مساحات العيلة</h2></div>
         ${groups.length ? `<div class="tiles">${groups.map((g, i) => `<button class="tile" data-g="open" data-id="${g.id}"><span class="ic" style="background:${TINT[i % TINT.length]}">${ICON}</span><span><b>${esc(g.name)}</b><small>${g.members} عضو · ${ROLE[g.role]}</small></span></button>`).join('')}</div>`
           : '<div class="empty card">ما عندك مساحة عائلية لسا. اعمل وحدة، وبعدها أنشئ حساب لكل فرد وابعثله دعوة خاصة.</div>'}
       </div>
-      <form class="card g-new" data-gform="create" autocomplete="off">
-        <h3>مساحة عائلية جديدة</h3>
+      <details class="g-new"><summary>+ أنشئ مساحة عائلية</summary><form class="card g-new-form" data-gform="create" autocomplete="off">
+        <h3>اسم مساحة العيلة</h3>
         <div class="g-form"><input class="field" name="name" maxlength="40" placeholder="مثلاً: عيلة أبو محمد" aria-label="اسم العيلة" required>
-        <button class="btn" type="submit">اعمل مساحة العيلة</button></div>
-      </form>
+        <button class="btn" type="submit">أنشئ العيلة</button></div>
+      </form></details>
       <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
     setAction(null);
   }

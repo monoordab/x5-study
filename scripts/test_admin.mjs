@@ -30,11 +30,14 @@ function expect(label, got, want) { const ok = got === want; passed += Number(ok
 const owner = client(), member = client(), denied = client();
 expect('owner login', (await owner.call('POST', 'login', { email, password })).status, 200);
 expect('self-registration is closed', (await denied.call('POST', 'signup', { email: `${token}@example.test`, password, name: 'No' })).status, 403);
-let r = await owner.call('POST', 'admin/users/create', { email: `member.${token}@example.test`, name: 'Family Member', password });
+const username = `member_${token}`;
+let r = await owner.call('POST', 'admin/users/create', { username, name: 'Family Member', password });
 expect('admin creates an approved user', r.status, 201);
 const memberId = r.data.id;
+expect('username is assigned by the manager', r.data.username, username);
 expect('created account is approved immediately', r.data.approved, true);
-expect('new user can log in', (await member.call('POST', 'login', { email: `member.${token}@example.test`, password })).status, 200);
+expect('new user can log in with username', (await member.call('POST', 'login', { identifier: username, password })).status, 200);
+expect('duplicate username is rejected', (await owner.call('POST', 'admin/users/create', { username, name: 'Duplicate', password })).status, 409);
 expect('non-admin cannot create accounts', (await member.call('POST', 'admin/users/create', { email: `bad.${token}@example.test`, name: 'Bad', password })).status, 403);
 expect('new user is not a superadmin', (await member.call('GET', 'admin/users')).status, 403);
 
@@ -50,8 +53,8 @@ expect('activity dashboard excludes raw private progress', Object.hasOwn(row, 'p
 
 expect('admin resets member password', (await owner.call('POST', `admin/users/${memberId}/password`, { password: newPassword })).status, 200);
 expect('password reset invalidates existing session', (await member.call('GET', 'me')).status, 401);
-expect('old password no longer works', (await client().call('POST', 'login', { email: `member.${token}@example.test`, password })).status, 401);
-expect('new password works', (await client().call('POST', 'login', { email: `member.${token}@example.test`, password: newPassword })).status, 200);
+expect('old password no longer works', (await client().call('POST', 'login', { identifier: username, password })).status, 401);
+expect('new password works', (await client().call('POST', 'login', { identifier: username, password: newPassword })).status, 200);
 expect('admin cannot reset owner password', (await owner.call('POST', `admin/users/${id}/password`, { password: newPassword })).status, 403);
 
 console.log(`\n${passed} passed, ${failed} failed`);

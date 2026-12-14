@@ -19,8 +19,8 @@ export function can(role: GroupRole | null, action: Action): boolean {
   if (!role) return false;
   switch (action) {
     case 'view': return true;
+    case 'invite': return role === 'owner';
     case 'rename':
-    case 'invite':
     case 'view_audit':
     case 'set_goal':
     case 'manage_khatma':

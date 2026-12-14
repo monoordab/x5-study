@@ -8,6 +8,7 @@ export interface Env {
 export interface User {
   id: string;
   email: string;
+  username: string | null;
   name: string;
   color: string;
   role: 'user' | 'superadmin';

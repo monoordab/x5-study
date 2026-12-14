@@ -629,6 +629,23 @@ body{background:var(--bg);padding-block:12px calc(150px + env(safe-area-inset-bo
   .card{padding:16px}
 }
 @media(prefers-reduced-motion:reduce){.btn,.fab,.tile,.card{transition:none}}
+.wrap>header{display:flex;align-items:center}.wrap>header .brand{margin-inline-end:auto;align-self:center;gap:3px}.wrap>header .brand .status{margin:0;line-height:1.35}.wrap>header #themeToggle,.wrap>header .x5acct{align-self:center}
+.navsubs button,.addcourse{min-height:36px;border-radius:10px;padding:7px 12px!important;font-weight:650!important}
+.navsubs button:hover,.addcourse:hover{background:var(--soft)!important;color:var(--accent-ink)!important}
+.addcourse{width:auto;margin:12px;background:var(--soft);border:1px solid var(--line);color:var(--accent-ink);cursor:pointer}
+.track{display:block;padding:0;overflow:hidden}.track>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:65px;padding:15px 18px;font-size:.95rem;font-weight:750;color:var(--ink)}
+.track>summary::after{content:'⌄';width:26px;height:26px;display:grid;place-items:center;flex:none;border-radius:50%;background:var(--soft);color:var(--accent-ink);font-size:1.25rem;transition:transform .2s}.track[open]>summary::after{transform:rotate(180deg)}
+.track .track-body{display:grid;gap:12px;padding:0 18px 18px}.track .track-body .bar,.track .track-body .info{grid-column:auto}.track .track-body .steppers{justify-content:flex-start}.track .track-body .step{min-width:76px;min-height:38px;border-radius:11px}
+.track .track-meta{font-size:.8rem;color:var(--muted);line-height:1.7}.track .track-meta .del{margin-top:8px}
+.home-timer{display:flex;align-items:center;justify-content:space-between;gap:14px;grid-column:1/-1;background:linear-gradient(135deg,var(--surface),var(--soft));border-color:color-mix(in srgb,var(--accent) 23%,var(--line))}.home-timer strong{display:block;font-size:1.05rem}.home-timer small{display:block;color:var(--muted)}.home-timer .timer-clock{font:800 1.65rem var(--display);font-variant-numeric:tabular-nums;color:var(--accent-ink)}.home-timer .timer-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.timer-sound{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;font-weight:700;color:var(--ink)}.timer-sound select{width:min(190px,55%)}
+#view-more .tile{position:relative;min-height:145px;border:1px solid var(--line);background:linear-gradient(145deg,var(--surface) 60%,var(--raised));box-shadow:0 12px 25px #0f34201c,0 2px 3px #0f342014;transition:transform .2s,box-shadow .2s,border-color .2s}
+#view-more .tile::after{content:'↗';position:absolute;inset-inline-end:17px;top:17px;display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:var(--soft);color:var(--accent-ink);font-weight:800}
+#view-more .tile:hover{transform:translateY(-5px);box-shadow:0 20px 34px #0f34202c;border-color:var(--accent)}
+#view-more .tile:active{transform:translateY(-1px) scale(.98)}
+.badges{gap:10px}.badge{display:inline-flex;align-items:center;min-height:43px;padding:8px 15px;border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));border-radius:14px;background:linear-gradient(145deg,var(--surface),var(--soft));box-shadow:0 8px 17px #0f342015;font-weight:750}.badge.off{border-color:var(--line);background:var(--raised);box-shadow:none}.level{background:linear-gradient(135deg,var(--surface),var(--soft))}
+@media(max-width:600px){#view-more .tile{min-height:120px}.badges{gap:7px}.badge{min-height:39px}}
+@media(max-width:600px){.home-timer{flex-wrap:wrap}.home-timer .timer-actions{width:100%}.home-timer .timer-actions button{flex:1}.wrap>header .brand{margin-inline-end:0}}
 </style>
 
 <div class="wrap">
@@ -665,6 +682,7 @@ body{background:var(--bg);padding-block:12px calc(150px + env(safe-area-inset-bo
     <div class="bar"><i id="dayBar" style="width:0"></i></div>
     <span class="meta" id="weekPill"></span>
   </div>
+  <div class="card home-timer"><div><strong>وقت التركيز</strong><small>شغّل المؤقّت من هون وكمل يومك</small></div><span class="timer-clock" id="homeTimerFace">25:00</span><div class="timer-actions"><button class="btn" type="button" id="homeTimerToggle">ابدأ</button><button class="btn ghost" type="button" data-subgo="tools:timer">الإعدادات والأصوات ←</button></div></div>
   <aside class="agenda-aside" aria-label="تنبيهات ومواعيد"><div id="homeCards"></div><div id="familyAlerts"></div></aside>
   <div class="agenda-content"><div id="today"></div><div class="list todostrip" id="todayTodos" hidden></div></div>
 </div>
@@ -874,8 +892,9 @@ body{background:var(--bg);padding-block:12px calc(150px + env(safe-area-inset-bo
       <div id="tmTree" aria-hidden="true"></div>
       <div class="timer-face" id="tmFace">25:00</div>
       <div class="seg" id="tmPresets"></div>
+      <label class="timer-sound">صوت التركيز <select class="field" id="tmSound"><option value="off">بدون صوت</option><option value="rain">مطر هادئ</option><option value="brown">ضجيج ناعم</option></select></label>
       <div class="fc-row"><button class="btn" id="tmStart">ابدأ</button><button class="btn ghost" id="tmStop" disabled>وقّف واحفظ</button></div>
-      <span class="muted" id="tmNote">الوقت بينحفظ لما يخلص المؤقّت أو لما توقفه.</span>
+      <span class="muted" id="tmNote">المؤقّت بيكمل أثناء تنقلك بالموقع، وبينبّهك بصوت عند النهاية.</span>
       <span hidden id="tmCatLabel"></span>
     </div>
     <div class="sec">
@@ -1558,11 +1577,11 @@ function renderTracks(){
       const eta=left<=0?'خلص ✓':`باقي ${t.avgMin?hrs(left*t.avgMin):left+' فيديو'} · ${wks} أسبوع`;
       const meta=[t.src,t.avgMin?`متوسط الفيديو ${t.avgMin} د · المجموع ${hrs(t.total*t.avgMin)} · ${pd>=1?pd+' باليوم':'فيديو كل '+Math.round(1/pd)+' أيام'}`:'',t.tip||''].filter(Boolean).map(esc).join(' · ');
       const today=vOn(todayKey(),t.id);
-      return `<div class="track"><span class="name">${esc(t.name)}</span>
-      <div class="steppers"><span class="cnt">${c} <small>/ ${t.total}</small></span><button class="step" data-t="${t.id}" data-d="-1" aria-label="ناقص واحد" ${c<=0||!canWrite?'disabled':''}>−</button><button class="step plus" data-t="${t.id}" data-d="1" aria-label="زيد واحد" ${c>=t.total||!canWrite?'disabled':''}>+</button></div>
+      return `<details class="track" ${foldAttr('course-'+t.id,false)}><summary><span class="name">${esc(t.name)}</span><span class="cnt" dir="rtl">${c} من ${t.total}</span></summary><div class="track-body">
       <div class="bar"><i style="width:${Math.min(100,c/t.total*100)}%"></i></div>
       <div class="info"><span>${eta}</span>${today?`<span>اليوم ${today}</span>`:''}</div>
-      <details><summary>تفاصيل</summary>${meta}${t.custom?` · <button class="del ${armedDel===t.id?'armed':''}" data-delcourse="${t.id}">${armedDel===t.id?'متأكد؟':'احذف الكورس'}</button>`:''}</details></div>`}).join('')
+      <div class="steppers"><button class="step" data-t="${t.id}" data-d="-1" aria-label="أنقص فيديو من ${esc(t.name)}" ${c<=0||!canWrite?'disabled':''}>− فيديو</button><button class="step plus" data-t="${t.id}" data-d="1" aria-label="أضف فيديو إلى ${esc(t.name)}" ${c>=t.total||!canWrite?'disabled':''}>+ فيديو</button></div>
+      ${meta||t.custom?`<div class="track-meta">${meta}${t.custom?`<br><button class="del ${armedDel===t.id?'armed':''}" data-delcourse="${t.id}">${armedDel===t.id?'متأكد؟':'احذف الكورس'}</button>`:''}</div>`:''}</div></details>`}).join('')
       +`<button class="addcourse" data-addcourse="${cat}">+ ضيف كورس</button>`;
   });
 }
@@ -1584,6 +1603,7 @@ function renderPhases(){
 
 /* ---------- zad ---------- */
 function renderZad(){
+  if(BASIC){document.querySelector('[data-subpanel="deen:zad"]').innerHTML='<div class="card" style="display:grid;gap:14px;max-width:640px"><h2>برنامج زاد</h2><p class="muted">زاد ضمن كورسات العيلة. افتحه من هناك، وإذا مو مشترك اطلب الانضمام؛ بيوصل طلبك للمشرف.</p><button class="btn" type="button" data-zad-request>افتح زاد في كورسات العيلة ←</button></div>';return}
   const w=weekNo();
   let h='<thead><tr><th></th>'+Array.from({length:12},(_,i)=>`<th class="num ${i+1===w?'cur':''}">${i+1}</th>`).join('')+'</tr></thead><tbody>';
   for(const s of ZAD_SUBJ){
@@ -1773,6 +1793,12 @@ async function speak(text,lang){
 /* ---------- focus timer ---------- */
 const PRESETS=[25,50,90];
 let tm={cat:BASIC?'lang':'code',len:25,running:false,endAt:0,left:25*60000,startedLeft:25*60000,tick:null};
+try{const saved=JSON.parse(localStorage.getItem('x5-timer')||'null');if(saved&&PRESETS.includes(saved.len)&&CATS[saved.cat])Object.assign(tm,{cat:saved.cat,len:saved.len,running:!!saved.running,endAt:Number(saved.endAt)||0,left:Number(saved.left)||saved.len*60000})}catch(_){}
+let tmSound='off';try{tmSound=localStorage.getItem('x5-timer-sound')||'off'}catch(_){}
+let focusAudio=null,focusSource=null;
+function persistFocusTimer(){try{localStorage.setItem('x5-timer',JSON.stringify({cat:tm.cat,len:tm.len,running:tm.running,endAt:tm.endAt,left:tm.left}))}catch(_){}}
+function stopFocusSound(){try{focusSource?.stop()}catch(_){}focusSource=null}
+function startFocusSound(){stopFocusSound();if(tmSound==='off'||!tm.running)return;try{focusAudio=focusAudio||new (window.AudioContext||window.webkitAudioContext)();focusAudio.resume();const rate=focusAudio.sampleRate,buffer=focusAudio.createBuffer(1,rate*2,rate),out=buffer.getChannelData(0);let last=0;for(let i=0;i<out.length;i++){const white=Math.random()*2-1;last=tmSound==='brown'?(last+.02*white)/1.01:.7*last+.3*white;out[i]=last*(tmSound==='brown'?2.8:.65)}const src=focusAudio.createBufferSource(),gain=focusAudio.createGain();src.buffer=buffer;src.loop=true;gain.gain.value=tmSound==='brown'?.13:.10;src.connect(gain);gain.connect(focusAudio.destination);src.start();focusSource=src}catch(_){}}
 function fmt(ms){const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 const treeSvg=(p,wilt)=>`<svg viewBox="0 0 40 48" class="tree${wilt?' wilt':''}" aria-hidden="true"><ellipse class="ground" cx="20" cy="45" rx="15" ry="2"/><path class="trunk" d="M17 34h6l-1 11h-4z"/><g class="crown" style="transform-origin:20px 39px;transform:scale(${p})"><path class="leaf" d="M20 17 36 36q2 2-2 2H6q-4 0-2-2z"/><path class="leaf mid" d="M20 10 32 28q2 2-2 2H10q-4 0-2-2z"/><path class="leaf top" d="M20 4 29 19q1 2-2 2H13q-3 0-2-2z"/></g></svg>`;
 /* the tree grows while the timer runs */
@@ -1792,25 +1818,31 @@ function renderTimerCtl(){
   $('#tmStop').disabled=tm.left>=tm.len*60000&&!tm.running;
   $('#tmCatLabel').textContent=CATS[tm.cat];
   $('#tmFace').textContent=fmt(tm.running?tm.endAt-Date.now():tm.left);
+  $('#homeTimerFace').textContent=fmt(tm.running?tm.endAt-Date.now():tm.left);
+  $('#homeTimerToggle').textContent=tm.running?'وقفة':(tm.left<tm.len*60000?'كمّل':'ابدأ');
+  $('#tmSound').value=['off','rain','brown'].includes(tmSound)?tmSound:'off';
   drawTree();
 }
 function tmTick(){
   const left=tm.endAt-Date.now();
   $('#tmFace').textContent=fmt(left);
+  $('#homeTimerFace').textContent=fmt(left);
   document.title=tm.running?fmt(left)+' · X5 Plan':'X5 Plan';
   drawTree();
   if(left<=0)tmFinish(true);
 }
 function tmStartPause(){
-  if(tm.running){tm.left=Math.max(0,tm.endAt-Date.now());tm.running=false;clearInterval(tm.tick);document.title='X5 Plan'}
-  else{tm.endAt=Date.now()+tm.left;tm.running=true;clearInterval(tm.tick);tm.tick=setInterval(tmTick,500)}
+  if(tm.running){tm.left=Math.max(0,tm.endAt-Date.now());tm.running=false;clearInterval(tm.tick);stopFocusSound();document.title='X5 Plan'}
+  else{tm.endAt=Date.now()+tm.left;tm.running=true;clearInterval(tm.tick);tm.tick=setInterval(tmTick,500);startFocusSound()}
+  persistFocusTimer();
   renderTimerCtl();
 }
 function tmFinish(complete){
   const left=tm.running?Math.max(0,tm.endAt-Date.now()):tm.left;
   const used=Math.round((tm.len*60000-left)/60000);
-  clearInterval(tm.tick);tm.running=false;document.title='X5 Plan';
+  clearInterval(tm.tick);tm.running=false;stopFocusSound();document.title='X5 Plan';
   tm.left=tm.len*60000;
+  persistFocusTimer();
   if(used>=1&&canWrite){
     const k=todayKey();const m=state.mins[k]={...(state.mins[k]||{})};m[tm.cat]=(m[tm.cat]||0)+used;
     /* a tree for every session; one stopped early wilts */
@@ -2173,13 +2205,14 @@ document.addEventListener('click',e=>{
   if(d.view){go(d.view);if(d.scroll){const el=$('#'+d.scroll),f=el.closest('details');if(f)f.open=true;el.scrollIntoView({behavior:'smooth',block:'center'})}return}
   if(d.sub){const [g,n]=d.sub.split(':');showSub(g,n);return}
   if(d.subgo){goSub(d.subgo);return}
+  if(d.zadRequest){window.X5Family?.openCourses();go('groups');return}
   if(d.azopen){azW=d.azopen;goSub('deen:adhkar');$('[data-fold="az"]').open=true;renderAzkar();return}
   if(d.newsec){if(canWrite)openSecSheet(null);return}
   if(d.editsec){if(canWrite)openSecSheet(VIEW);return}
   if(d.go){go(d.go);window.scrollTo({top:0,behavior:'smooth'});return}
   if(d.timer){if(!tm.running){tm.cat=d.timer;tm.left=tm.len*60000}goSub('tools:timer');if(!tm.running)tmStartPause();return}
-  if(d.tmcat){tm.cat=d.tmcat;renderTimerCtl();return}
-  if(d.tmlen){tm.len=Number(d.tmlen);tm.left=tm.len*60000;renderTimerCtl();return}
+  if(d.tmcat){tm.cat=d.tmcat;persistFocusTimer();renderTimerCtl();return}
+  if(d.tmlen){tm.len=Number(d.tmlen);tm.left=tm.len*60000;persistFocusTimer();renderTimerCtl();return}
   if(d.speak){const c=state.cards.find(x=>x.id===d.speak);if(c)speak(c.front,c.lang);return}
   if(d.fcstart){fcQueue=shuffle(dueCards().map(c=>c.id));fcShow=false;renderFC();return}
   if(d.fcend){fcQueue=null;renderFC();return}
@@ -2270,7 +2303,10 @@ document.addEventListener('click',e=>{
   }
 });
 $('#tmStart').addEventListener('click',tmStartPause);
+$('#homeTimerToggle').addEventListener('click',tmStartPause);
+$('#tmSound').addEventListener('change',e=>{tmSound=e.target.value;try{localStorage.setItem('x5-timer-sound',tmSound)}catch(_){}if(tm.running)startFocusSound()});
 $('#tmStop').addEventListener('click',()=>tmFinish(false));
+if(tm.running){if(tm.endAt<=Date.now())tmFinish(true);else tm.tick=setInterval(tmTick,500)}
 document.addEventListener('change',e=>{const i=e.target.closest('[data-ppdate]');if(!i||!canWrite||!i.value)return;
   const t=state.todos.find(x=>x.id===i.dataset.ppdate);if(!t||i.value<=todayKey())return;
   t.due=i.value;t.pp=(t.pp||0)+1;ppOpen=null;moreTd=null;renderTodos();renderToday();renderBadges();save()});

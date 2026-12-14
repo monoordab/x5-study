@@ -66,11 +66,13 @@ const gid = created.data.id;
 const inv = await owner.call('POST', `groups/${gid}/invites`, { label: 'student', days: 7 });
 expect('create single-use invite', inv.status, 201);
 expect('student joins space', (await student.call('POST', `invites/${inv.data.code}/join`)).status, 201);
+expect('member cannot invite another person', (await student.call('POST', `groups/${gid}/invites`, {label:'no'})).status, 403);
 const siblingInvite = await owner.call('POST', `groups/${gid}/invites`, { label: 'sibling', days: 7 });
 expect('sibling joins space', (await sibling.call('POST', `invites/${siblingInvite.data.code}/join`)).status, 201);
 expect('member removal requires confirmation', (await owner.call('DELETE', `groups/${gid}/members/${sibling.id}`)).status, 403);
 expect('role change requires confirmation', (await owner.call('POST', `groups/${gid}/members/${sibling.id}/role`, { role: 'admin' })).status, 403);
 expect('role change accepts confirmation', (await owner.call('POST', `groups/${gid}/members/${sibling.id}/role`, { role: 'admin', confirmation_password: pw })).status, 200);
+expect('family admin cannot invite; only owner can', (await sibling.call('POST', `groups/${gid}/invites`, {label:'no'})).status, 403);
 expect('role can be restored with confirmation', (await owner.call('POST', `groups/${gid}/members/${sibling.id}/role`, { role: 'member', confirmation_password: pw })).status, 200);
 
 let r = await owner.call('GET', `groups/${gid}/family`);
@@ -182,6 +184,7 @@ expect('student requests a shop gift', (await student.call('POST', `groups/${gid
 expect('shop request reserves its star cost', (await student.call('GET', `groups/${gid}/family/rewards?start=${rewardWeek}`)).data.balance, 4);
 const pendingRequest = (await owner.call('GET', `groups/${gid}/family/rewards?start=${rewardWeek}`)).data.requests[0];
 expect('manager sees each family member reward request', pendingRequest.user_id, student.id);
+expect('other member cannot see that shop request', (await sibling.call('GET', `groups/${gid}/family/rewards?start=${rewardWeek}`)).data.requests.length, 0);
 expect('manager denial refunds reserved stars', (await owner.call('PATCH', `groups/${gid}/family/rewards/requests/${pendingRequest.id}`, { status: 'denied' })).status, 200);
 expect('denied reward restores the star balance', (await student.call('GET', `groups/${gid}/family/rewards?start=${rewardWeek}`)).data.balance, 6);
 expect('non-member cannot read family', r.status, 404);

@@ -1,7 +1,7 @@
 # X5 Plan — START HERE
 
 Read this whole file before touching anything. It is the project's memory between chats.
-Last updated: 2026-12-14. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v41.
+Last updated: 2026-12-14. Program start date (default) = Friday 2026-12-04 (`defaultStart()`), sw v42.
 
 ## The owner and how to work with him
 
@@ -224,3 +224,4 @@ Rules that bite:
 - 2026-12-13 Focus forest: replaced the tiny round crown that looked like a mushroom with a layered evergreen; the timer starts at a readable size and still grows as focus time passes. Cache v39.
 - 2026-12-13 Fernly-style shell: light gray workspace canvas, white rounded sidebar and cards, green hero metrics, clear page headings, rounded controls and floating mobile navigation. Applied to the existing planner and family views; real data, API and permissions remain in use. Cache v40.
 - 2026-12-14 Account and sign-in action redesign: the account dialog groups sync, password, sign-out and deletion into full-size icon buttons; the login gate uses a branded green card. Secondary links in the planner use visible pill controls. Cache v41.
+- 2026-12-14 Family usernames: manager sets a unique login name; legacy email logins remain valid. Only the family owner can invite. Reward requests remain private to the requester and family managers, now with a pending notice. Family creation is collapsed behind a button; comparison uses selectable member cards. Courses fold open with labelled video controls, Zad is requestable via the family course catalog for basic accounts. A home focus timer keeps its state across reloads and offers optional generated focus audio. Cache v42, migration 0020.

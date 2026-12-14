@@ -93,9 +93,9 @@ async function currentUser(req: Request, env: Env): Promise<User | null> {
   if (!token) return null;
   const tokenHash = await sha256(token);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.email, u.display_name, u.color, u.role, u.plan, u.disabled, u.approved, u.last_active_at, s.expires_at
+    `SELECT u.id, u.email, u.username, u.display_name, u.color, u.role, u.plan, u.disabled, u.approved, u.last_active_at, s.expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`
-  ).bind(tokenHash).first<{ id: string; email: string; display_name: string; color: string; role: string; plan: string; disabled: number; approved: number; last_active_at: number | null; expires_at: number }>();
+  ).bind(tokenHash).first<{ id: string; email: string; username: string | null; display_name: string; color: string; role: string; plan: string; disabled: number; approved: number; last_active_at: number | null; expires_at: number }>();
   if (!row || row.disabled) return null;
   if (row.expires_at < Date.now()) {
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
@@ -103,7 +103,7 @@ async function currentUser(req: Request, env: Env): Promise<User | null> {
   }
   if (!row.last_active_at || Date.now() - row.last_active_at >= 5 * 60_000)
     await env.DB.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').bind(Date.now(), row.id).run();
-  return { id: row.id, email: row.email, name: row.display_name, color: row.color,
+  return { id: row.id, email: row.email, username: row.username, name: row.display_name, color: row.color,
     role: row.role === 'superadmin' ? 'superadmin' : 'user', plan: row.plan,
     approved: !!row.approved || row.role === 'superadmin', tokenHash };
 }
@@ -139,28 +139,28 @@ async function signup(_req: Request, _env: Env): Promise<Response> {
 }
 
 async function login(req: Request, env: Env): Promise<Response> {
-  const body = await readJson<{ email?: string; password?: string }>(req);
-  const email = String(body?.email || '').trim().toLowerCase();
+  const body = await readJson<{ identifier?: string; email?: string; password?: string }>(req);
+  const identifier = String(body?.identifier || body?.email || '').trim().toLowerCase();
   const password = String(body?.password || '');
   const ip = req.headers.get('cf-connecting-ip') || 'unknown';
-  const keys: [string, number][] = [[`ip:${ip}`, MAX_FAILS_PER_IP], [`email:${email}`, MAX_FAILS_PER_EMAIL]];
+  const keys: [string, number][] = [[`ip:${ip}`, MAX_FAILS_PER_IP], [`id:${identifier}`, MAX_FAILS_PER_EMAIL]];
   if (await tooManyFails(env, keys)) return fail(429, 'too_many_attempts', 'محاولات كتير غلط. استنى ربع ساعة وجرّب.');
 
-  const user = await env.DB.prepare('SELECT id, pass_hash, pass_salt, pass_iter, disabled FROM users WHERE email = ?').bind(email)
-    .first<{ id: string; pass_hash: string; pass_salt: string; pass_iter: number; disabled: number }>();
+  const user = await env.DB.prepare('SELECT id, email, username, pass_hash, pass_salt, pass_iter, disabled FROM users WHERE email = ? OR username = ?').bind(identifier, identifier)
+    .first<{ id: string; email: string; username: string | null; pass_hash: string; pass_salt: string; pass_iter: number; disabled: number }>();
   // hash even when the email is unknown, so the reply time does not reveal which emails exist
   const salt = user ? fromB64(user.pass_salt) : crypto.getRandomValues(new Uint8Array(16));
   const hash = await hashPassword(password, salt, user?.pass_iter || PBKDF2_ITER);
   if (!user || !sameBytes(hash, user.pass_hash)) {
     await recordFail(env, keys.map(k => k[0]));
-    return fail(401, 'wrong_credentials', 'الإيميل أو كلمة المرور غلط.');
+    return fail(401, 'wrong_credentials', 'اسم المستخدم أو كلمة المرور غلط.');
   }
   if (user.disabled) return fail(403, 'disabled', 'هالحساب موقّف. تواصل مع صاحب التطبيق.');
-  await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(`email:${email}`).run();
+  await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(`id:${identifier}`).run();
   await env.DB.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').bind(Date.now(), user.id).run();
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(user.id, Date.now()).run();
   const token = await startSession(env, user.id);
-  return json({ id: user.id, email }, 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
+  return json({ id: user.id, email: user.email, username: user.username }, 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
 }
 
 async function logout(req: Request, env: Env): Promise<Response> {
@@ -215,7 +215,7 @@ async function putProgress(req: Request, env: Env, userId: string): Promise<Resp
 
 // ---------- profile, account deletion, owner tools ----------
 
-const profile = (u: User) => ({ id: u.id, email: u.email, name: u.name, color: u.color, role: u.role, plan: u.plan, approved: u.approved });
+const profile = (u: User) => ({ id: u.id, email: u.email, username: u.username, name: u.name, color: u.color, role: u.role, plan: u.plan, approved: u.approved });
 
 async function updateMe(req: Request, env: Env, me: User): Promise<Response> {
   // only name and colour can change here; role, plan and email are never taken from the request
@@ -243,11 +243,11 @@ async function deleteMe(req: Request, env: Env, me: User): Promise<Response> {
 
 async function adminUsers(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    `SELECT u.id, u.email, u.display_name AS name, u.color, u.role, u.plan, u.disabled, u.approved, u.created_at, u.last_active_at,
+    `SELECT u.id, u.email, u.username, u.display_name AS name, u.color, u.role, u.plan, u.disabled, u.approved, u.created_at, u.last_active_at,
             p.data AS progress_data, p.updated_at AS progress_updated_at
        FROM users u LEFT JOIN progress p ON p.user_id = u.id
       ORDER BY u.approved, u.created_at DESC`
-  ).all<{ id: string; email: string; name: string; color: string; role: string; plan: string; disabled: number; approved: number; created_at: number; last_active_at: number | null; progress_data: string | null; progress_updated_at: number | null }>();
+  ).all<{ id: string; email: string; username: string | null; name: string; color: string; role: string; plan: string; disabled: number; approved: number; created_at: number; last_active_at: number | null; progress_data: string | null; progress_updated_at: number | null }>();
   const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10));
   const number = (v: unknown) => Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0;
   const users = results.map(row => {
@@ -275,22 +275,27 @@ async function adminUsers(env: Env): Promise<Response> {
 }
 
 async function adminCreateUser(req: Request, env: Env, me: User): Promise<Response> {
-  const body = await readJson<{ email?: unknown; name?: unknown; password?: unknown }>(req, 8 * 1024);
-  const email = String(body?.email || '').trim().toLowerCase(), name = cleanName(body?.name), password = String(body?.password || '');
+  const body = await readJson<{ username?: unknown; email?: unknown; name?: unknown; password?: unknown }>(req, 8 * 1024);
+  const username = String(body?.username || '').trim().toLowerCase();
+  const email = username ? `${username}@x5.local` : String(body?.email || '').trim().toLowerCase();
+  const name = cleanName(body?.name), password = String(body?.password || '');
+  if (username && !/^[a-z][a-z0-9_]{2,23}$/.test(username)) return fail(400, 'bad_username', 'اسم المستخدم من 3 إلى 24 حرف إنكليزي أو رقم، ويبدأ بحرف.');
   if (!EMAIL_RE.test(email)) return fail(400, 'bad_email', 'الإيميل مو مزبوط.');
   if (!name) return fail(400, 'bad_name', 'اكتب اسم الفرد.');
   if (password.length < 8 || password.length > 200) return fail(400, 'weak_password', 'كلمة المرور لازم تكون 8 أحرف على الأقل.');
   if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first())
-    return fail(409, 'email_taken', 'في حساب بهالإيميل.');
+    return fail(409, 'username_taken', 'اسم المستخدم مستخدم من قبل.');
+  if (username && await env.DB.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first())
+    return fail(409, 'username_taken', 'اسم المستخدم مستخدم من قبل.');
   const id = crypto.randomUUID(), salt = crypto.getRandomValues(new Uint8Array(16)), now = Date.now();
   const color = COLORS[Math.floor(Math.random() * COLORS.length)];
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO users (id, email, pass_hash, pass_salt, pass_iter, created_at, display_name, color, role, plan, disabled, approved, last_active_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'user', 'basic', 0, 1, NULL)`)
-      .bind(id, email, await hashPassword(password, salt, PBKDF2_ITER), b64(salt), PBKDF2_ITER, now, name, color),
+    env.DB.prepare(`INSERT INTO users (id, email, username, pass_hash, pass_salt, pass_iter, created_at, display_name, color, role, plan, disabled, approved, last_active_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'user', 'basic', 0, 1, NULL)`)
+      .bind(id, email, username || null, await hashPassword(password, salt, PBKDF2_ITER), b64(salt), PBKDF2_ITER, now, name, color),
     env.DB.prepare('INSERT INTO audit (at, actor_id, group_id, action, target_id) VALUES (?, ?, NULL, ?, ?)').bind(now, me.id, 'create_user', id),
   ]);
-  return json({ id, email, name, color, role: 'user', plan: 'basic', approved: true }, 201);
+  return json({ id, email, username: username || null, name, color, role: 'user', plan: 'basic', approved: true }, 201);
 }
 
 async function adminResetPassword(req: Request, env: Env, me: User, uid: string): Promise<Response> {

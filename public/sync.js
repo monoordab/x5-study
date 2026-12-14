@@ -66,7 +66,7 @@
       if (r.status === 401) { signedOut(); return false; }
       if (!r.ok) return false;
       const wasWaiting = meta.approved === false;
-      Object.assign(meta, { id: r.data.id, email: r.data.email, name: r.data.name, color: r.data.color, role: r.data.role, approved: !!r.data.approved });
+      Object.assign(meta, { id: r.data.id, email: r.data.email, username: r.data.username || null, name: r.data.name, color: r.data.color, role: r.data.role, approved: !!r.data.approved });
       authRequired = false;
       document.body.classList.remove('auth-locked');
       if (!meta.approved) setState('waiting');
@@ -270,7 +270,7 @@
       dlg.innerHTML = `<form class="auth-form" data-form="login" novalidate>
         <div class="auth-head"><span class="auth-mark" aria-hidden="true">X5</span><h2>أهلاً برجعتك</h2><p>سجّل دخولك وكمّل برنامجك مع العيلة</p></div>
         <div class="auth-fields">${noteHtml}
-        <label>الإيميل<input class="field" name="email" type="email" autocomplete="email" required dir="ltr"></label>
+        <label>اسم المستخدم أو الإيميل<input class="field" name="identifier" type="text" autocomplete="username" required dir="ltr"></label>
         <label>كلمة المرور<input class="field" name="password" type="password" autocomplete="current-password" minlength="8" required dir="ltr"></label>
         <span class="err" data-err></span>
         <button class="btn" type="submit">دخول إلى X5 <span aria-hidden="true">←</span></button>
@@ -280,7 +280,7 @@
       </form>`;
     } else if (view === 'account') {
       dlg.innerHTML = `<form class="account-form" data-form="profile" novalidate>
-        <div class="account-head"><span class="account-avatar" aria-hidden="true">${initial(meta.name)}</span><div><h2>حسابي</h2><p dir="ltr">${esc(meta.email)}</p></div>${authRequired ? '' : '<button type="button" class="account-close" data-close aria-label="إغلاق">×</button>'}</div>
+        <div class="account-head"><span class="account-avatar" aria-hidden="true">${initial(meta.name)}</span><div><h2>حسابي</h2><p dir="ltr">${esc(meta.username || meta.email)}</p></div>${authRequired ? '' : '<button type="button" class="account-close" data-close aria-label="إغلاق">×</button>'}</div>
         <label>اسمك<input class="field" name="name" maxlength="40" value="${esc(meta.name)}" required></label>
         <div class="color-field"><span>لونك</span>${swatches(meta.color)}</div>
         <span class="err" data-err></span>
@@ -349,7 +349,7 @@
     e.preventDefault();
     const form = e.target, kind = form.dataset.form, err = form.querySelector('[data-err]'), sub = form.querySelector('[type=submit]');
     const v = Object.fromEntries(new FormData(form));
-    if (kind === 'login' && !/^\S+@\S+\.\S+$/.test(v.email || '')) return (err.textContent = 'اكتب إيميل صحيح.');
+    if (kind === 'login' && !v.identifier?.trim()) return (err.textContent = 'اكتب اسم المستخدم أو الإيميل.');
     if ((kind === 'profile') && !String(v.name || '').trim()) return (err.textContent = 'اكتب اسمك.');
     if ((kind === 'password' && (v.next || '').length < 8))
       return (err.textContent = 'كلمة المرور لازم تكون 8 أحرف على الأقل.');
@@ -360,12 +360,12 @@
       if (kind === 'password') r = await api('POST', 'password', v);
       else if (kind === 'profile') r = await api('PATCH', 'me', { name: v.name, color: v.color });
       else if (kind === 'delete') r = await api('DELETE', 'me', { password: v.password });
-      else r = await api('POST', 'login', { email: v.email, password: v.password });
+      else r = await api('POST', 'login', { identifier: v.identifier, password: v.password });
       if (!r.ok) { err.textContent = r.data.message || 'ما زبط، جرّب كمان مرة.'; return; }
       if (kind === 'password') { err.style.color = 'var(--done)'; err.textContent = 'تغيّرت كلمة المرور.'; form.reset(); return; }
       if (kind === 'profile') { Object.assign(meta, { name: r.data.name, color: r.data.color }); saveMeta(); render(); err.style.color = 'var(--done)'; err.textContent = 'انحفظ.'; return; }
       if (kind === 'delete') { signedOut(); closeDialog(); return; }
-      meta.email = r.data.email; meta.id = r.data.id; meta.base = 0; saveMeta(); setState('saving');
+      meta.email = r.data.email; meta.username = r.data.username || null; meta.id = r.data.id; meta.base = 0; saveMeta(); setState('saving');
       await firstSync(false);
       if (afterLogin) { const fn = afterLogin; afterLogin = null; fn(); }
     } catch { err.textContent = 'ما في اتصال بالسيرفر.'; }

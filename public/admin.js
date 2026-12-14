@@ -51,14 +51,14 @@
     if (view.hidden) return;
     if (!users) { view.innerHTML = '<p class="muted">عم يحمّل…</p>'; return; }
     const waiting = users.filter(u => !u.approved), active = users.filter(u => u.approved);
-    const row = (u, acts) => `<div class="g-row">${av(u)}<div class="b"><span class="n">${esc(u.name || '—')}${u.role === 'superadmin' ? ' <span class="g-role owner">صاحب التطبيق</span>' : ''}${u.disabled ? ' <span class="g-role member">موقّف</span>' : ''}</span><span class="s" dir="ltr" style="text-align:right">${esc(u.email)}</span><span class="s">${activity(u)}</span><span class="s">إنشاء الحساب: ${fmt(u.created_at)}</span></div><div class="g-acts">${acts}</div>${u.role === 'superadmin' ? '' : `<div class="s" style="grid-column:1/-1;line-height:1.6">آخر 7 أيام: قرآن ${u.metrics.quranPages}/${u.metrics.quranGoal * 7} صفحة · أذكار الصباح ${u.metrics.morningDays}/7 · المساء ${u.metrics.eveningDays}/7 · نشاط ${u.metrics.activeDays}/7 أيام</div>`}</div>`;
+    const row = (u, acts) => `<div class="g-row">${av(u)}<div class="b"><span class="n">${esc(u.name || '—')}${u.role === 'superadmin' ? ' <span class="g-role owner">صاحب التطبيق</span>' : ''}${u.disabled ? ' <span class="g-role member">موقّف</span>' : ''}</span><span class="s" dir="ltr" style="text-align:right">${esc(u.username || u.email)}</span><span class="s">${activity(u)}</span><span class="s">إنشاء الحساب: ${fmt(u.created_at)}</span></div><div class="g-acts">${acts}</div>${u.role === 'superadmin' ? '' : `<div class="s" style="grid-column:1/-1;line-height:1.6">آخر 7 أيام: قرآن ${u.metrics.quranPages}/${u.metrics.quranGoal * 7} صفحة · أذكار الصباح ${u.metrics.morningDays}/7 · المساء ${u.metrics.eveningDays}/7 · نشاط ${u.metrics.activeDays}/7 أيام</div>`}</div>`;
     view.innerHTML = `
       <button class="golink" data-view="more" style="align-self:flex-start">→ المزيد</button>
       <div class="sec">
         <div class="sec-head"><h2>أضف فرد للعيلة</h2></div>
         <form data-create class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;padding:14px">
           <label>اسم الفرد<input class="field" name="name" maxlength="40" required></label>
-          <label>إيميله<input class="field" name="email" type="email" autocomplete="email" required dir="ltr"></label>
+          <label>اسم المستخدم للدخول<input class="field" name="username" type="text" inputmode="latin" autocomplete="off" pattern="[A-Za-z][A-Za-z0-9_]{2,23}" minlength="3" maxlength="24" placeholder="مثلاً: sara_2026" required dir="ltr"></label>
           <label>كلمة المرور الأولية<input class="field" name="password" type="password" minlength="8" autocomplete="new-password" required></label>
           <button class="btn" type="submit" style="align-self:end">أنشئ الحساب</button><span class="muted" data-create-msg style="grid-column:1/-1">الحساب بيصير مفعّلاً مباشرة. بعدها ادعُه من مساحة العيلة.</span>
         </form>
