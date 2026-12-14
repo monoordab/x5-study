@@ -61,6 +61,11 @@
   .g-row .n{font-weight:600;overflow-wrap:anywhere;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .g-row .s{font-size:.78rem;color:var(--muted)}
   .g-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .g-space-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.g-space-title h2{font-size:clamp(1.3rem,2.4vw,1.8rem)}
+  .g-space-tools{display:flex;gap:8px;flex-wrap:wrap}.g-space-tools button,.g-acts button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--accent-ink);font-weight:750;box-shadow:0 6px 14px #123b2512}
+  .g-space-tools button:hover,.g-acts button:hover{border-color:var(--accent);background:var(--soft)}.g-acts button.g-danger{color:var(--warn)}
+  .g-rename{margin-bottom:14px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--raised)}.g-rename>summary{cursor:pointer;font-weight:800}.g-rename .g-form{margin-top:12px}
+  .g-member-hint{margin-bottom:12px}
   .g-form{display:flex;gap:8px;flex-wrap:wrap}
   .g-form .field{flex:1 1 200px}
   .g-inv{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
@@ -68,7 +73,7 @@
   .g-log{font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;margin-top:10px}
   .g-hero{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
   .g-danger{color:var(--warn)!important}
-  @media (max-width:560px){.g-row{flex-wrap:wrap}.g-acts{width:100%;justify-content:flex-start;padding-inline-start:48px}}
+  @media (max-width:560px){.g-row{flex-wrap:wrap}.g-acts{width:100%;justify-content:flex-start;padding-inline-start:48px}.g-space-tools{width:100%}.g-space-tools button{flex:1}.g-acts button{flex:1 1 130px}}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -185,8 +190,8 @@
       const self = m.id === me, acts = [];
       if (!self && m.role !== 'owner') {
         if (can(my, 'set_role')) acts.push(m.role === 'member'
-          ? `<button class="mini" data-g="role" data-uid="${m.id}" data-role="admin">خلّيه مشرف</button>`
-          : `<button class="mini" data-g="role" data-uid="${m.id}" data-role="member">رجّعه عضو</button>`);
+          ? `<button class="mini" data-g="role" data-uid="${m.id}" data-role="admin">ترقية إلى مشرف</button>`
+          : `<button class="mini" data-g="role" data-uid="${m.id}" data-role="member">إرجاع إلى عضو</button>`);
         if (can(my, 'transfer')) acts.push(armBtn(`transfer:${m.id}`, 'سلّمه الملكية', 'متأكد؟ رح تصير مشرف'));
         if ((m.role === 'member' && can(my, 'remove_member')) || (m.role === 'admin' && can(my, 'remove_admin')))
           acts.push(armBtn(`remove:${m.id}`, 'شيله', 'متأكد؟ اكبس كمان مرة', true));
@@ -212,12 +217,13 @@
     view.innerHTML = `
       <div class="row2" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="golink" data-g="back">→ مساحات العيلة</button><span class="g-role ${my}">إنت ${ROLE[my]}</span></div>
       <div class="sec">
-        <div class="sec-head"><h2>${esc(d.group.name)}</h2><span class="note num">${d.members.length} أفراد</span></div>
+        <div class="g-space-title"><div><h2>${esc(d.group.name)}</h2><span class="note num">${d.members.length} أفراد</span></div><div class="g-space-tools">${can(my, 'rename') ? '<button type="button" data-g="manage" data-target="rename">✎ تعديل اسم العيلة</button>' : ''}${can(my, 'set_role') ? '<button type="button" data-g="manage" data-target="members">♙ إدارة المشرفين</button>' : ''}</div></div>
       </div>
       <div class="sec" id="g-family" data-gid="${d.group.id}"></div>
-      <details class="fold" ${window.X5Nav.fold('g-members', false)}>
+      <details class="fold" id="g-members" ${window.X5Nav.fold('g-members', false)}>
         <summary><h2>إدارة الأعضاء</h2><span class="note num">${d.members.length}</span></summary><div class="foldbody">
-        ${can(my, 'rename') ? `<details><summary>غيّر الاسم</summary><form class="g-form" data-gform="rename" style="margin-top:8px"><input class="field" name="name" maxlength="40" value="${esc(d.group.name)}" required><button class="btn ghost" type="submit">احفظ</button></form></details>` : ''}
+        ${can(my, 'rename') ? `<details class="g-rename" id="g-rename"><summary>اسم مساحة العيلة</summary><form class="g-form" data-gform="rename"><input class="field" name="name" maxlength="40" value="${esc(d.group.name)}" aria-label="اسم العيلة الجديد" required><button class="btn ghost" type="submit">احفظ الاسم</button></form></details>` : ''}
+        ${can(my, 'set_role') ? '<p class="muted g-member-hint">من هون فيك ترقي عضو لمشرف أو ترجّعه عضو. تغيير الدور يحتاج كلمة تأكيد العمليات.</p>' : ''}
         <div class="list">${d.members.map(memberRow).join('')}</div>
       </div></details>
       ${inv}
@@ -229,9 +235,9 @@
       </div>
       <p class="muted" style="color:var(--warn)">${esc(msg)}</p>`;
     window.dispatchEvent(new CustomEvent('x5-family-detail', { detail: { id: d.group.id, name: d.group.name, role: my } }));
-    setAction(can(my, 'invite') ? 'أضف فرد للعيلة' : 'ملفي الدراسي', () => {
-      const x = can(my, 'invite') ? view.querySelector('#g-invites') : view.querySelector('#g-family');
-      if (x) { if (x.matches('details')) x.open = true; x.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    setAction(can(my, 'invite') ? 'أضف فرد للعيلة' : null, () => {
+      const x = view.querySelector('#g-invites');
+      if (x) { x.open = true; x.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     });
   }
   const ACTION = { create: 'أنشأ مساحة العيلة', join: 'انضم للعيلة', leave: 'غادر العيلة', remove: 'أزال فرداً', set_role: 'غيّر صلاحية فرد', transfer: 'سلّم الإدارة لـ', rename: 'غيّر الاسم لـ', invite_create: 'أنشأ رابط دعوة', invite_revoke: 'ألغى رابط دعوة', delete_group: 'حذف مساحة العيلة' };
@@ -265,6 +271,15 @@
     if (k === 'copy') {
       const url = inviteUrl(b.dataset.code);
       try { await navigator.clipboard.writeText(url); b.textContent = 'انتسخ ✓'; } catch { prompt('انسخ الرابط', url); }
+      return;
+    }
+    if (k === 'manage') {
+      const members = view.querySelector('#g-members'); if (!members) return;
+      members.open = true;
+      const target = b.dataset.target === 'rename' ? view.querySelector('#g-rename') : members;
+      if (target?.matches('details')) target.open = true;
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (b.dataset.target === 'rename') target?.querySelector('[name=name]')?.focus({ preventScroll: true });
       return;
     }
     if (k === 'role') {

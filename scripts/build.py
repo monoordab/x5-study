@@ -28,8 +28,9 @@ head = """<!doctype html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="X5 Plan">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}</style>
+<style>body.x5-auth-check::after{content:'X5 Plan';position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#e9ece9;color:#176c43;font:800 24px Tajawal,'Segoe UI',sans-serif}html[data-theme="dark"] body.x5-auth-check::after{background:#0e1510;color:#83d6a5}</style>
 </head>
-<body>
+<body class="x5-auth-check">
 """
 
 tail = """

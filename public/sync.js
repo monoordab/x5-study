@@ -115,6 +115,7 @@
   // the local copy stays on the device for offline use, tagged with whose it is
   function signedOut() {
     authRequired = true;
+    document.body.classList.remove('x5-auth-check');
     document.body.classList.add('auth-locked');
     meta = { email: '', base: 0, dirty: meta.dirty, owner: meta.owner || meta.id || '' };
     saveMeta(); setState('idle'); render();
@@ -396,12 +397,15 @@
 
   render();
   document.body.classList.add('auth-locked');
-  openDialog('login');
   refreshMe().then(ok => {
+    if (ok === 'reload') return;
+    document.body.classList.remove('x5-auth-check');
     if (ok === true && meta.approved) { closeDialog(); pull(); }
     else if (ok === true) openDialog('waiting');
-    else if (ok === false && !dlg.querySelector('[data-form="login"]')) openDialog('login');
+    else if (ok === false && !dlg.open) openDialog('login');
   }).catch(() => {
+    document.body.classList.remove('x5-auth-check');
+    if (!dlg.open) openDialog('login');
     const err = dlg.querySelector('[data-err]');
     if (err) err.textContent = 'تحقق من اتصال الإنترنت وحاول الدخول من جديد.';
   });

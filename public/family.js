@@ -86,6 +86,11 @@
     .fam-fold-body{display:grid;gap:14px;padding-block:12px 4px;min-width:0}
     .fam-jumps{display:flex;gap:8px;flex-wrap:wrap}
     .fam-jumps button{border:1px solid var(--line);background:var(--surface);color:var(--accent-ink);padding:8px 14px;border-radius:12px;min-height:42px}
+    #g-family nav.fam-jumps.fam-primary-nav,#g-family nav.fam-jumps.fam-section-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0;border:0;background:transparent}
+    #g-family nav.fam-jumps.fam-primary-nav button,#g-family nav.fam-jumps.fam-section-nav button{display:flex;align-items:center;justify-content:center;min-height:58px;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 7px 18px #123b2514;font-weight:800;line-height:1.35;text-align:center}
+    #g-family nav.fam-jumps.fam-primary-nav button[aria-pressed=true]{border-color:var(--accent);background:linear-gradient(145deg,var(--accent),#104b33);color:var(--on-accent);box-shadow:0 10px 22px #123b252c}
+    #g-family nav.fam-jumps.fam-primary-nav button:hover,#g-family nav.fam-jumps.fam-section-nav button:hover{border-color:var(--accent);transform:translateY(-2px)}
+    @media(max-width:600px){#g-family nav.fam-jumps.fam-primary-nav,#g-family nav.fam-jumps.fam-section-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#g-family nav.fam-jumps.fam-primary-nav button,#g-family nav.fam-jumps.fam-section-nav button{min-height:66px;padding:10px;font-size:.95rem}}
     .fam-profile{padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
     .fam-profile>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
     .fam-profile>summary::-webkit-details-marker{display:none}
@@ -338,7 +343,7 @@
           <div class="fam-actions"><button class="btn" type="submit" ${busy ? 'disabled' : ''}>أضف الاسم</button></div><span class="fam-err" data-material-error role="status"></span>
         </form><div class="fam-files">${materialRows}</div></section>`;
     // Keep headings visible; expose detail only on demand. State survives data refreshes.
-    const jumps = document.createElement('nav'); jumps.className = 'fam-jumps'; jumps.setAttribute('aria-label', 'أقسام مساحة العيلة');
+    const jumps = document.createElement('nav'); jumps.className = 'fam-jumps fam-section-nav'; jumps.setAttribute('aria-label', 'أقسام مساحة العيلة');
     [...root.querySelectorAll('section.fam-section')].forEach((section, index) => {
       const head = section.querySelector(':scope > .fam-head'); if (!head) return;
       const label = head.querySelector('h3')?.textContent || 'تفاصيل';
@@ -382,7 +387,7 @@
     const rewardsScreen=document.createElement('div');rewardsScreen.dataset.rewardPanel='rewards';rewardsScreen.hidden=rewardMode!=='rewards';rewardsScreen.innerHTML=renderRewardsPanel();
     const resultsScreen=document.createElement('div');resultsScreen.dataset.rewardPanel='results';resultsScreen.hidden=rewardMode!=='results';resultsScreen.innerHTML=renderResultsPanel();
     const coursesScreen=document.createElement('div');coursesScreen.dataset.rewardPanel='courses';coursesScreen.hidden=rewardMode!=='courses';coursesScreen.innerHTML=renderCoursesPanel();
-    main.hidden=rewardMode!=='overview';const pending=coursesData?.pendingCount||0,pendingRewards=rewards?.canManage?rewards.requests.filter(r=>r.status==='pending').length:0;const tabs=document.createElement('nav');tabs.className='fam-jumps';tabs.setAttribute('aria-label','واجهة العيلة');tabs.innerHTML=`<button type="button" data-family-mode="overview" aria-pressed="${rewardMode==='overview'}">برنامج العيلة</button><button type="button" data-family-mode="rewards" aria-pressed="${rewardMode==='rewards'}">النجوم والمتجر${pendingRewards?` · ${nfmt(pendingRewards)} طلب`:''}</button><button type="button" data-family-mode="results" aria-pressed="${rewardMode==='results'}">المقارنة والنتائج</button><button type="button" data-family-mode="courses" aria-pressed="${rewardMode==='courses'}">كورسات متاحة${pending?` · ${nfmt(pending)}`:''}</button>`;
+    main.hidden=rewardMode!=='overview';const pending=coursesData?.pendingCount||0,pendingRewards=rewards?.canManage?rewards.requests.filter(r=>r.status==='pending').length:0;const tabs=document.createElement('nav');tabs.className='fam-jumps fam-primary-nav';tabs.setAttribute('aria-label','واجهة العيلة');tabs.innerHTML=`<button type="button" data-family-mode="overview" aria-pressed="${rewardMode==='overview'}">برنامج العيلة</button><button type="button" data-family-mode="rewards" aria-pressed="${rewardMode==='rewards'}">النجوم والمتجر${pendingRewards?` · ${nfmt(pendingRewards)} طلب`:''}</button><button type="button" data-family-mode="results" aria-pressed="${rewardMode==='results'}">المقارنة والنتائج</button><button type="button" data-family-mode="courses" aria-pressed="${rewardMode==='courses'}">كورسات متاحة${pending?` · ${nfmt(pending)}`:''}</button>`;
     root.append(main,rewardsScreen,resultsScreen,coursesScreen);root.prepend(tabs);
     if(pending){const notice=document.createElement('button');notice.type='button';notice.dataset.courseNotification='';notice.dataset.courseNoticeOpen='';notice.className='fam-course-notice';notice.textContent=`🔔 وصلك ${nfmt(pending)} طلب كورس جديد · راجع الطلبات`;root.insertBefore(notice,main);}
     if(pendingRewards){const notice=document.createElement('button');notice.type='button';notice.dataset.rewardNoticeOpen='';notice.className='fam-reward-notice';notice.textContent=`⭐ عندك ${nfmt(pendingRewards)} طلب مكافأة بانتظار قرارك · افتح الطلبات`;root.insertBefore(notice,main);}
