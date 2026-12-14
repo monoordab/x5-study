@@ -168,6 +168,52 @@
   .x5sw input:focus-visible+span{outline:2px solid var(--accent);outline-offset:4px}
   .x5bar{position:fixed;inset:auto 0 0 0;z-index:20;background:var(--ink);color:var(--bg);padding:12px max(16px,env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:.9rem}
   .x5bar button{border:0;border-radius:8px;padding:6px 12px;font-weight:600}
+  /* Account actions and sign-in use the same visual language as the planner. */
+  .x5dlg{width:min(490px,calc(100vw - 28px));border-radius:26px;box-shadow:0 24px 80px #0e2d1f42,0 0 0 1px var(--line)}
+  .x5dlg::backdrop{background:#07150ec2;backdrop-filter:blur(5px)}
+  .x5dlg.auth-gate{width:min(440px,calc(100vw - 28px));overflow:hidden}
+  .x5dlg.auth-gate::backdrop{background:radial-gradient(circle at 50% 30%,#dcefe1,var(--bg) 68%)}
+  .x5dlg .auth-form{padding:0;gap:0}
+  .x5dlg .auth-head{position:relative;overflow:hidden;padding:32px 28px 28px;background:linear-gradient(135deg,#0d3d2c,#176c43 70%,#2c8a58);color:white;text-align:center}
+  .x5dlg .auth-head::after{content:'';position:absolute;inset:-65% -30% auto auto;width:70%;aspect-ratio:1;border:1px solid #ffffff24;border-radius:50%;box-shadow:0 0 0 22px #ffffff08,0 0 0 54px #ffffff08;pointer-events:none}
+  .x5dlg .auth-mark{width:50px;height:50px;margin:0 auto 15px;display:grid;place-items:center;border-radius:17px;background:#ffffff20;border:1px solid #ffffff55;color:white;font-weight:900;font-size:1.15rem;box-shadow:0 8px 25px #07150e50}
+  .x5dlg .auth-head h2{color:white;font-size:1.55rem;line-height:1.3}
+  .x5dlg .auth-head p{margin:7px 0 0;color:#d9ecdf;font-size:.88rem}
+  .x5dlg .auth-fields{display:flex;flex-direction:column;gap:15px;padding:27px 28px 24px}
+  .x5dlg .auth-fields label{font-size:.87rem;font-weight:700;color:var(--ink)}
+  .x5dlg .auth-fields .field{min-height:50px;background:var(--raised);border:1px solid var(--line);font-size:1rem}
+  .x5dlg .auth-fields .btn{min-height:52px;font-size:1rem;box-shadow:0 12px 24px -13px #0c5132}
+  .x5dlg .auth-note{padding:14px 16px;border:1px solid var(--line);border-radius:15px;background:var(--raised);line-height:1.7}
+  .x5dlg .auth-note strong{display:block;color:var(--ink);font-size:.85rem}
+  .x5dlg .auth-note span{display:block;color:var(--muted);font-size:.78rem}
+  .x5dlg .account-form{gap:17px;padding:26px}
+  .x5dlg .account-head{display:flex;align-items:center;gap:13px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .x5dlg .account-avatar{width:49px;height:49px;flex:none;display:grid;place-items:center;border-radius:17px;background:var(--soft);color:var(--accent-ink);font-size:1.3rem;font-weight:800}
+  .x5dlg .account-head h2{font-size:1.3rem}.x5dlg .account-head p{margin:3px 0 0;overflow-wrap:anywhere;font-size:.81rem;color:var(--muted)}
+  .x5dlg .account-close{margin-inline-start:auto;width:36px;height:36px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--raised);color:var(--ink);font-size:1.25rem}
+  .x5dlg .account-form>label,.x5dlg .account-form>.color-field{font-weight:600;color:var(--ink)}
+  .x5dlg .account-form .field{min-height:48px}
+  .x5dlg .account-form>.btn{min-height:48px}
+  .x5dlg .account-section{display:flex;flex-direction:column;gap:10px;padding-top:16px;border-top:1px solid var(--line)}
+  .x5dlg .account-section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.88rem;font-weight:800;color:var(--ink)}
+  .x5dlg .sync-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--soft);color:var(--accent-ink);font-size:.76rem;font-weight:700}
+  .x5dlg .sync-badge::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+  .x5dlg .account-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .x5dlg .account-action{min-height:52px;display:flex;align-items:center;justify-content:center;gap:9px;padding:9px 12px;border:1px solid var(--line);border-radius:15px;background:var(--raised);color:var(--ink);font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s}
+  .x5dlg .account-action svg{width:19px;height:19px;flex:none}.x5dlg .account-action:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 8px 20px #173a271c}
+  .x5dlg .account-action.sync-action{background:var(--soft);border-color:color-mix(in srgb,var(--accent) 25%,var(--line));color:var(--accent-ink)}
+  .x5dlg .account-action.logout-action{background:var(--surface);border-color:color-mix(in srgb,var(--warn) 42%,var(--line));color:var(--warn)}
+  .x5dlg .account-action.delete-action{background:var(--surface);color:var(--muted)}
+  .x5dlg .account-action:disabled{opacity:.55;cursor:wait;transform:none}
+  .x5dlg .account-danger{padding-top:15px;border-top:1px solid var(--line)}
+  .x5dlg .account-danger .account-action{width:100%}
+  .x5dlg .account-form .x5sw{margin-top:7px;gap:11px}
+  .x5dlg .account-form .x5sw span{width:33px;height:33px}
+  .x5dlg .account-form .lnk,.x5dlg .auth-form .lnk{align-self:center;min-height:40px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--accent-ink);font-weight:700}
+  .x5dlg .row2 .lnk{min-height:40px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:var(--raised);font-weight:700}
+  .x5dlg .btn.danger{background:#a64737;color:white;box-shadow:0 10px 24px -15px #8c2f25}
+  @media(max-width:420px){.x5dlg .auth-head{padding:26px 20px 22px}.x5dlg .auth-fields{padding:22px 20px}.x5dlg .account-form{padding:20px}.x5dlg .account-actions{grid-template-columns:1fr}.x5dlg .account-action{min-height:48px}}
+  @media(prefers-reduced-motion:reduce){.x5dlg .account-action{transition:none}}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -184,6 +230,15 @@
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const initial = n => esc((String(n || '?').trim()[0] || '?').toUpperCase());
+  const actionIcon = name => {
+    const paths = {
+      sync: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 7l2 5M4 12l2 5a7 7 0 0 0 12.5-2"/>',
+      key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9 2 2-2 2 1 1-3 3-1-1-2 2"/>',
+      logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+      trash: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+    };
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
+  };
   const swatches = (sel, name = 'color') => `<div class="x5sw" role="radiogroup" aria-label="لونك">${COLORS.map((c, i) =>
     `<label><input type="radio" name="${name}" value="${c}" ${c === sel || (!sel && i === 0) ? 'checked' : ''} aria-label="لون ${i + 1}"><span style="background:${c}"></span></label>`).join('')}</div>`;
 
@@ -212,27 +267,29 @@
     const close = authRequired ? '' : `<button type="button" class="lnk" data-close>إغلاق</button>`;
     const noteHtml = note ? `<p class="muted" style="color:var(--ink)">${esc(note)}</p>` : '';
     if (view === 'login') {
-      dlg.innerHTML = `<form data-form="login" novalidate>
-        <h2>تسجيل الدخول</h2>${noteHtml}
+      dlg.innerHTML = `<form class="auth-form" data-form="login" novalidate>
+        <div class="auth-head"><span class="auth-mark" aria-hidden="true">X5</span><h2>أهلاً برجعتك</h2><p>سجّل دخولك وكمّل برنامجك مع العيلة</p></div>
+        <div class="auth-fields">${noteHtml}
         <label>الإيميل<input class="field" name="email" type="email" autocomplete="email" required dir="ltr"></label>
         <label>كلمة المرور<input class="field" name="password" type="password" autocomplete="current-password" minlength="8" required dir="ltr"></label>
         <span class="err" data-err></span>
-        <button class="btn" type="submit">دخول</button>
-        <p class="muted">الحسابات الجديدة بينشئها مشرف التطبيق. بيشوف المشرف آخر نشاطك وأرقام الورد والأذكار الأسبوعية؛ سجل دراستك اليومي ما بيظهر إلا إذا شاركته من ملفك الدراسي.</p>
-        <div class="row2">${close}</div>
+        <button class="btn" type="submit">دخول إلى X5 <span aria-hidden="true">←</span></button>
+        <div class="auth-note"><strong>حساب جديد؟</strong><span>مشرف العيلة بينشئ حسابك وبيعطيك كلمة المرور. تقدمك اليومي المفصل ما بيظهر له إلا إذا شاركته من ملفك الدراسي.</span></div>
+        ${close}
+        </div>
       </form>`;
     } else if (view === 'account') {
-      dlg.innerHTML = `<form data-form="profile" novalidate>
-        <h2>حسابي</h2>
-        <p class="muted" dir="ltr" style="text-align:right">${esc(meta.email)}</p>
+      dlg.innerHTML = `<form class="account-form" data-form="profile" novalidate>
+        <div class="account-head"><span class="account-avatar" aria-hidden="true">${initial(meta.name)}</span><div><h2>حسابي</h2><p dir="ltr">${esc(meta.email)}</p></div>${authRequired ? '' : '<button type="button" class="account-close" data-close aria-label="إغلاق">×</button>'}</div>
         <label>اسمك<input class="field" name="name" maxlength="40" value="${esc(meta.name)}" required></label>
-        <div><span class="muted">لونك</span>${swatches(meta.color)}</div>
+        <div class="color-field"><span>لونك</span>${swatches(meta.color)}</div>
         <span class="err" data-err></span>
         <button class="btn" type="submit">احفظ</button>
-        <hr>
-        <p class="muted">المزامنة: ${LABEL[state] || '—'}</p>
-        <div class="row2"><button class="btn ghost" type="button" data-act="sync">زامن هلق</button><button class="btn ghost" type="button" data-xgo="password">غيّر كلمة المرور</button></div>
-        <div class="row2"><button type="button" class="lnk" data-act="logout" style="color:var(--warn)">تسجيل خروج</button><button type="button" class="lnk" data-xgo="delete" style="color:var(--muted)">احذف حسابي</button>${close}</div>
+        <div class="account-section"><div class="account-section-title"><span>حسابك وأجهزتك</span><span class="sync-badge">${LABEL[state] || '—'}</span></div>
+          <div class="account-actions"><button class="account-action sync-action" type="button" data-act="sync">${actionIcon('sync')}<span>زامن هلق</span></button><button class="account-action" type="button" data-xgo="password">${actionIcon('key')}<span>غيّر كلمة المرور</span></button></div>
+          <button class="account-action logout-action" type="button" data-act="logout">${actionIcon('logout')}<span>تسجيل خروج</span></button>
+        </div>
+        <div class="account-danger"><button class="account-action delete-action" type="button" data-xgo="delete">${actionIcon('trash')}<span>احذف حسابي</span></button></div>
       </form>`;
     } else if (view === 'password') {
       dlg.innerHTML = `<form data-form="password" novalidate>
@@ -250,7 +307,7 @@
         <p class="muted">رح ينحذف حسابك وتقدمك المحفوظ بالسيرفر، وبتطلع من كل مجموعاتك. ما في رجعة. المجموعات اللي إنت مالكها وفيها ناس، لازم تسلّمها لحدا أول.</p>
         <label>اكتب كلمة المرور للتأكيد<input class="field" name="password" type="password" autocomplete="current-password" required dir="ltr"></label>
         <span class="err" data-err></span>
-        <button class="btn" type="submit" style="background:var(--warn);color:#0B0E24">احذف حسابي نهائياً</button>
+        <button class="btn danger" type="submit">احذف حسابي نهائياً</button>
         <div class="row2"><button type="button" class="lnk" data-xgo="account">رجوع</button>${close}</div>
       </form>`;
     } else if (view === 'waiting') {

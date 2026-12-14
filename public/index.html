@@ -537,6 +537,11 @@ body{background:radial-gradient(circle at 88% 1%,color-mix(in srgb,var(--accent)
   #view-groups .tile{min-height:88px;flex-direction:row;align-items:center;justify-content:flex-start;gap:16px}
   #view-groups .tile>span:last-child{display:grid;gap:3px}
 }
+/* Secondary actions should read as controls, including back and cancel. */
+.golink,.addlink{min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 13px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--accent-ink);font-weight:700;line-height:1.25;text-decoration:none}
+.golink:hover,.addlink:hover{background:var(--soft);border-color:color-mix(in srgb,var(--accent) 35%,var(--line));color:var(--accent-ink)}
+.mini.weak{background:var(--surface);border:1px solid var(--line);color:var(--muted);font-weight:600}
+.golink:active,.addlink:active{transform:scale(.97)}
 /* Fernly-inspired shell, adapted for the Arabic family planner. */
 :root{
   --bg:#e9ece9;--surface:#fff;--raised:#f4f6f4;--sunk:#e8ede9;--ink:#172119;--muted:#56645b;--faint:#718076;--line:#e1e8e2;
